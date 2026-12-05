@@ -2,26 +2,47 @@
 
 import argparse
 import sys
+from datetime import date
 
-STEPS = ["check-db"]
+STEPS = ["check-db", "snapshot", "load-raw", "checks"]
 
 
 def check_db() -> int:
     from uplift.db import get_engine
 
-    with get_engine().connect() as conn:
-        version = conn.exec_driver_sql("select version()").scalar()
-    print(version)
+    with get_engine("postgres").connect() as conn:
+        print(conn.exec_driver_sql("SELECT version()").scalar())
     return 0
+
+
+def snapshot() -> int:
+    from uplift.ingest import verify_x5, write_snapshot
+
+    records = verify_x5()
+    write_snapshot(records, date.today())
+    print(f"verified {len(records)} files; wrote data/SNAPSHOT.md")
+    return 0
+
+
+def load_raw() -> int:
+    from uplift.ingest import load_raw as _load
+
+    _load()
+    return checks()
+
+
+def checks() -> int:
+    from uplift.checks import run_checks
+
+    return 0 if run_checks() else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="uplift")
     parser.add_argument("step", choices=STEPS)
     args = parser.parse_args(argv)
-    if args.step == "check-db":
-        return check_db()
-    return 1
+    step = {"check-db": check_db, "snapshot": snapshot, "load-raw": load_raw, "checks": checks}
+    return step[args.step]()
 
 
 if __name__ == "__main__":
