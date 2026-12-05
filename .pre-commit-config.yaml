@@ -20,6 +20,11 @@ repos:
         language: fail
         files: '(^|/)\.env(\..+)?$'
         exclude: '(^|/)\.env\.example$'
+      - id: no-password-in-env-example
+        name: .env.example must not contain a password
+        entry: '^PGPASSWORD=.+'
+        language: pygrep
+        files: '(^|/)\.env\.example$'
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6

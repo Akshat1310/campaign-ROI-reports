@@ -112,4 +112,4 @@ def write_snapshot(records: list[FileRecord], downloaded: date) -> None:
         rows = f"{r.rows:,}" if r.rows is not None else ""
         lines.append(f"| `{r.name}` | {rows} | {r.size:,} | `{r.sha256}` | {r.url} |")
     lines.append("")
-    SNAPSHOT_PATH.write_text("\n".join(lines), encoding="utf-8")
+    SNAPSHOT_PATH.write_text("\n".join(lines), encoding="utf-8", newline="\n")
