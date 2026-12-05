@@ -1,0 +1,27 @@
+# Top-level dependencies. Exact versions live in requirements.txt (pip freeze after a clean install).
+# causalml is not listed: it does not build on Windows with Python 3.14.
+
+# data + stats
+pandas
+numpy
+scipy
+statsmodels
+scikit-learn
+scikit-uplift
+
+# database
+sqlalchemy
+psycopg[binary]
+duckdb
+python-dotenv
+
+# outputs
+openpyxl
+matplotlib
+
+# notebooks + quality tooling
+jupyter
+pytest
+ruff
+sqlfluff
+pre-commit

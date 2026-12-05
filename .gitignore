@@ -1,24 +1,33 @@
-# Data (never committed; see data/SNAPSHOT.md)
+# Secrets: never commit
+.env
+*.env
+!.env.example
+
+# Data: raw downloads and intermediate files are never committed (see data/SNAPSHOT.md)
 data/*
 !data/SNAPSHOT.md
 
-# Secrets
-.env
-
 # Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
 .ipynb_checkpoints/
+build/
+dist/
 
 # Editors / OS
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 Thumbs.db
+desktop.ini
 .DS_Store
 
-# Office lock files
+# Office lock and backup files
 ~$*
+*.pbix.bak
