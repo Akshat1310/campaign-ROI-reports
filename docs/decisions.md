@@ -151,3 +151,49 @@ None of these changes a pre-registered estimator, scenario, metric or the accept
 3. **Holdout for a targeted list.** The D26 formula is also applied to the Scenario A list (60,011 clients, effect +1.07 pp), at holdout shares 5–50%.
 **Reason:** a measured bias of 0.3–0.5 pp is the same size as the experimental truth's own noise (±0.3–0.6 pp), so the pre-registered point bias alone cannot say whether such a bias is real; the RD truth in particular is noisy (±1.2 pp). The paired comparison answers the B-hidden question the unpaired one could not. The targeted-list holdout shows that holdout size depends on the expected effect, which the 200,039-client calculation alone hides.
 **Effect on conclusions:** under the pre-registered rule, propensity matching passes in B-hidden (bias +0.45 pp, coverage 92.7%), but the paired comparison shows its estimate moves by the same +0.48 pp as IPW and AIPW (whose moves of +0.52 and +0.50 pp are clearly non-zero). The write-up reports the rule's verdict and this caveat side by side.
+
+## Hillstrom replication (Phase 4b) — pre-registered 2026-12-08, before any Hillstrom outcome was compared between arms
+
+The question (Q6): do the Phase 4 conclusions hold for a different retailer, channel and country? The Hillstrom MineThatData experiment (a US multichannel apparel retailer, 2008, e-mail) is run through the same benchmark code. Only the randomization gate below was run before this section was written: it uses no outcome.
+
+### D28. Data, campaigns and outcomes
+**Decision:**
+- **Two campaigns, scored separately:** the Mens e-mail (21,307 customers) and the Womens e-mail (21,387), each against the shared no-e-mail arm (21,306). They are different creatives with possibly different effects; pooling them would make the truth an average of two campaigns that a marketing team would never run together.
+- **Primary outcome: `visit`** (visited the website in the two weeks after the e-mail). **Secondary: `conversion`** (bought in the two weeks) and **`spend`** (dollars spent in the two weeks), used for the readout and the attribution gap (D33), not for the benchmark.
+- **Reason for visit:** the benchmark needs a truth among the targeted 30% (≈6,400 customers per arm) that is precise relative to a 15% error. Purchase is the closer analogue of X5's outcome, but the purchase rate over all 64,000 customers, arms pooled (computed for this choice; no arm comparison), is 0.90%; with ≈6,400 per arm its truth SE would be ≈0.17 pp, about as large as any plausible e-mail effect on a 1% base, so no bias could be told from zero. The pooled visit rate is 14.7%, giving a truth SE of ≈0.6 pp, comparable to X5's precision.
+- **Data handling:** the author's original CSV is loaded (`raw.hillstrom`); the scikit-uplift copy holds identical rows. The file has no customer id; `customer_key` numbers rows in file order. 6,562 rows repeat an earlier row on all 12 columns; with coarse features and 7,947 customers at the $29.99 minimum spend, identical rows are expected from different customers, so all rows are kept. `zip_code` "Surburban" is spelled "Suburban" in `mart.v_hillstrom_customers`.
+- **Randomization gate (D11 thresholds), run 2026-12-08 before this section:** SRM against equal thirds χ² = 0.20, p = 0.90; per campaign against 50/50, p = 0.996 (Mens) and 0.70 (Womens). Max |SMD| over the 15 covariates (D30): 0.016 (Mens), 0.014 (Womens). **Pass.**
+- **Readout per campaign and outcome:** difference in means with Wald 95% CI (D13), and the Lin (2013) regression adjustment on the D30 covariates (D15). No pipeline check against published rates: the author published none (checked 2026-12-08 on the challenge post and its "best answer" follow-up).
+
+### D29. Scenarios
+The X5 scenarios (D18), rebuilt from what the Hillstrom file holds. **Rules are computed once on the whole 64,000-customer file**, as a CRM team scores its customer file, then each campaign's two arms are taken from it. All rules target 30%.
+- **P — positive control:** random 30%.
+- **A — top 30% by 12-month spend (`history`):** running variable = percentile position of 12-month spend on the file, 0–100, with tied amounts sharing the lowest position of their group, so a cut-off never separates customers who spent the same. Cut-off = the position of the customer at 70% of the file. Two customers share the boundary amount ($281.21), so 19,201 customers (30.002%) are targeted. RD at this cut-off (D31).
+- **B — probabilistic targeting on an RFM score:** s = mean of standardized log(1 + 12-month spend) and standardized −recency (months since the last purchase, so recent = high), rescaled to mean 0, SD 1; e(x) = logistic(α + β·s), α solved so mean e = 0.30. **B-mild β = 1** (e from 0.05 to 0.74 between the 1st and 99th percentile), **B-strong β = 3** (0.00 to 0.99). The file has no purchase counts, so recency replaces X5's frequency; spend plus recency is the classic RFM basis for "best customer" lists, and both variables vary widely here (recency 1–12 months).
+- **B-hidden:** the B-strong rule; the analyst's models do not see exact 12-month spend or recency, only the 12-month spend band (7 levels), the merchandise and new-customer flags, area and channel. As in X5, the analyst holds a coarser correlate of the selection score, not the score itself.
+
+### D30. Covariates
+**Decision:** log(1 + 12-month spend), recency in months, `mens`, `womens`, `newbie` flags, dummies for spend band (6), area (2) and channel (2), first level dropped: 15 columns, standardized, with the D19 rule for rare indicators (none is dropped). **B-hidden:** the same minus log(1 + 12-month spend) and recency: 13 columns.
+
+### D31. Estimators, draws and scoring
+**Decision:** exactly D20–D22 and the D27 additions (bias intervals from the truth recomputed in each resample; B-hidden paired with B-strong), run by the same functions in `uplift.benchmark`. 1,000 draws per scenario per campaign, seed 20191201 offset by a hash of the campaign name, so the two campaigns' draws are independent.
+**RD:** robust bias-corrected at ±5 percentile points primary, as in X5, for comparability; sensitivity ±2.5, ±10 and **±20**. The extra ±20 is added before results because a Hillstrom campaign has about a fifth of X5's customers, so ±5 holds only ≈2,100 customers in the observational data and is expected to be very imprecise. RD truth: experimental effect within ±5 points of the cut-off.
+
+### D32. Acceptability rule
+**Decision:** a method is acceptable if **|bias| ≤ 15% of the campaign's overall experimental visit effect** and coverage ≥ 90%. In X5 the approved 0.5 pp threshold is 15% of +3.32 pp; Hillstrom's effects are of a different size, so the same relative standard is used (fixed as a formula now, evaluated once the effect is known). The D27 test (does the bias interval exclude 0) is reported alongside, as in X5.
+
+### D33. Attribution gap in observed dollars
+**Decision:** D24 for each campaign, for (1) the actual send (every customer in the e-mail arm) and (2) Scenario A's top-30% list: attributed vs incremental **visitors**, **buyers** and **revenue**, with inflation factors and percentile bootstrap CIs (2,000 resamples within arm). Revenue uses the observed two-week `spend` (spend > 0 exactly when conversion = 1, checked in `sql/04_checks/03_hillstrom.sql`): attributed revenue = all spend by e-mailed customers in the window; incremental revenue = (mean spend e-mailed − mean spend control) × number e-mailed. Unlike X5, no revenue assumption is needed.
+
+### D34. Holdout sizing
+**Decision:** the D26 formula for a campaign list of 64,000 customers (the file) at holdout shares 1–20%, on visit, for each campaign; plus the top-30% list (19,201) at 5–50%. Formula only: in X5 it matched 1,000 resamples per share to three decimals.
+
+### D35. What counts as "the conclusions hold" (Q6)
+Fixed before results, so the replication cannot be judged generously afterwards. For each campaign, compared with X5:
+1. **Naive report overstates:** the naive difference is above the truth in every targeted scenario (A, B-mild, B-strong, B-hidden) with coverage < 50%.
+2. **Positive control works:** every method acceptable in P.
+3. **Same verdicts:** the acceptable / not acceptable grid (5 methods × 5 scenarios) agrees with X5's in at least 20 of 25 cells; every disagreement is listed and explained.
+4. **Hard cut-off defeats adjustment:** in A, none of regression, matching, IPW or AIPW is acceptable against the ATT.
+5. **Hiding the targeting variables shifts the adjusted methods:** in the paired B-hidden comparison, the IPW and AIPW shifts have 95% intervals excluding 0, in the same direction as X5 (upward).
+6. **RD is valid at the cut-off:** the bias of the primary RD against the near-cut-off truth has an interval containing 0.
+Each item is reported as holds / does not hold for each campaign. Separately, the targeted-group effect is compared with the overall effect (in X5 the top 30% responded less); that is a finding about customers, not about methods, and is not a replication criterion.
