@@ -115,6 +115,28 @@ WITH checks (check_name, actual, expected, tolerance) AS (
         ),
         0,
         0
+    UNION ALL
+    SELECT
+        'every treatment x target stratum has 30% (rounded down) in test',
+        (
+            SELECT COUNT(*)
+            FROM (
+                SELECT
+                    COUNT(*) FILTER (WHERE split = 'test') AS n_test,
+                    FLOOR(0.3 * COUNT(*)) AS n_expected
+                FROM mart.fact_experiment
+                GROUP BY treatment_flg, target
+            ) AS strata
+            WHERE n_test <> n_expected
+        ),
+        0,
+        0
+    UNION ALL
+    SELECT
+        'segments view has one row per labelled client',
+        (SELECT COUNT(*) FROM mart.v_experiment_segments),
+        (SELECT COUNT(*) FROM mart.fact_experiment),
+        0
 )
 
 SELECT

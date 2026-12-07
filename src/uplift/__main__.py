@@ -16,6 +16,7 @@ STEPS = [
     "checks",
     "benchmark",
     "hillstrom",
+    "targeting",
 ]
 
 
@@ -75,6 +76,12 @@ def hillstrom() -> int:
     return _run()
 
 
+def targeting() -> int:
+    from uplift.targeting_run import main as _run
+
+    return _run()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="uplift")
     parser.add_argument("step", choices=STEPS)
@@ -88,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         "checks": checks,
         "benchmark": benchmark,
         "hillstrom": hillstrom,
+        "targeting": targeting,
     }
     return step[args.step]()
 
