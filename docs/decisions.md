@@ -220,7 +220,7 @@ The questions: who responds to the SMS, and is anyone put off (Q7); how many cus
 7. **Redeemed points before the reference date:** yes (80%) / no.
 **Tests:**
 - **Primary, per family:** a Wald χ² test that the effect is equal across the family's levels (difference in purchase rates per level, unpooled variances). Holm correction across the 7 families, α = 0.05.
-- **Secondary, per segment:** effect with 95% Wald CI and a Holm-adjusted p-value for H0: effect = 0, across all 34 segments together. A segment is called **put off** only if its effect is negative with Holm-adjusted p < 0.05; a negative point estimate alone is reported as such, not as harm.
+- **Secondary, per segment:** effect with 95% Wald CI and a Holm-adjusted p-value for H0: effect = 0, across all 30 segments together (written as 34 when pre-registered; the families have 5 + 5 + 5 + 7 + 3 + 3 + 2 = 30 levels, and the correction was always computed over all of them; corrected 2026-12-08). A segment is called **put off** only if its effect is negative with Holm-adjusted p < 0.05; a negative point estimate alone is reported as such, not as harm.
 **Reason:** the families are the variables a CRM team can target on and that marketing commonly assumes drive response (value, frequency, basket, demographics, loyalty engagement). Testing heterogeneity per family first asks the decision-relevant question ("does targeting on this variable matter?") with only 7 tests; Holm controls the family-wise error without assuming independence.
 **Rejected:** searching for the best-responding subgroup (that is what the uplift models do, on a held-out split, D39–D40); finer cuts (deciles would give 70+ segments with intervals too wide to act on).
 
