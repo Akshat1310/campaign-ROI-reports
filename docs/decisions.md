@@ -80,3 +80,62 @@ For each, report the estimate, its 95% CI and the variance reduction, 1 − (SE 
 
 ### D16. Per-segment ground truth
 **Decision:** segment-level experimental effects are computed in Phase 4 (for each targeting scenario's targeted group) and Phase 5 (pre-registered segments, Holm correction), not here.
+
+## Observational benchmark (Phase 4) — pre-registered 2026-12-08, before any benchmark estimate was computed on the experiment's outcomes
+
+The question (Q3, Q4): if a retailer targets an SMS at chosen customers and has no control group, how far are the usual measurement methods from the true effect, and which one should be the standard? The experiment gives the true effect, so each method can be scored.
+
+### D17. Construction of an observational data set
+**Decision:** a targeting rule gives every labelled client a probability e(x) of being targeted (0 or 1 for a deterministic rule). In one draw, each client is targeted with probability e(x). The observational data set keeps **targeted clients from the SMS arm** (the "sent" group) and **untargeted clients from the control arm** (the comparison group); the rest are discarded. This is what the retailer would see had it sent the SMS by the rule: everyone targeted received it, nobody else did.
+**Truth:** the experimental effect among the clients the rule targets (the ATT), from the random split inside that group: the difference between arm purchase rates with each client weighted by e(x). For a 0/1 rule this is the plain difference inside the targeted group. It is reported with its own 95% CI.
+**Reason:** because the SMS arm and control arm are random halves, the targeted SMS-arm clients are exactly the sent group, and the targeted control-arm clients show what that group would have done without the SMS; the observational methods never see them.
+
+### D18. Scenarios
+All rules target 30% of clients, so the scenarios differ only in *how* clients are chosen. All rules use only pre-period features.
+- **P — positive control:** random 30% (e = 0.3 for everyone). Every estimator should be unbiased with ~95% coverage; this tests the machinery. Truth = the overall ATE.
+- **A — deterministic top 30% by 90-day spend:** targeted if the client's percentile rank of `monetary_90d` among the 200,039 labelled clients is ≥ 70 (the top 60,011; no ties at the cut-off). Overlap fails by construction, so matching and weighting are expected to fail. Also scored with regression discontinuity (D21).
+- **B — probabilistic targeting on an activity score.** Score s = mean of the standardized log(1 + 90-day receipts) and log(1 + 90-day spend), rescaled to mean 0, SD 1. e(x) = logistic(α + β·s), α solved so mean e = 0.30.
+  - **B-mild, β = 1:** e ranges 0.02–0.72 between the 1st and 99th percentile of clients; overlap is good.
+  - **B-strong, β = 3:** e ranges 0.00–0.98; close to deterministic at the extremes, overlap is thin.
+  These spreads were computed from the features alone, before any outcome was used.
+- **B-hidden — the B-strong rule, analysed without the targeting variables:** the same targeted group as B-strong, but the analyst's models do not see the 30- and 90-day features (receipts and spend), only lifetime totals, basket, points, tenure and demographics (D19). This is the usual real-world position: the CRM team's selection score is not in the analyst's data set, only things correlated with it.
+**Reason:** 90-day spend and frequency are the most common bases for "best customer" targeting, and recency is nearly constant in this data (every client bought in the last 23 days), so it cannot drive a rule. The two β values bracket a loose and a strict selection.
+**Rejected:** pre/post and difference-in-differences (the outcome window is unpublished and the pre-period analogue of the outcome is 1 for everyone); a recency rule.
+**Note:** in A, B-mild and B-strong, targeting depends only on variables the analyst has (D19), so "no hidden confounding" holds by construction; these scenarios test overlap, functional form and estimator mechanics. B-hidden breaks that assumption on purpose, to measure what an omitted selection variable costs (added at the project owner's request, 2026-12-08).
+
+### D19. Covariates for the estimators
+**Decision:** the D12 covariate matrix, with indicator columns held by fewer than 30 of the 200,039 clients dropped (this drops only `product_shares_missing`, 2 clients: in a resample it can single out one client, whose leverage of 1 breaks robust standard errors), standardized to mean 0 and SD 1. 29 columns. The same matrix is used for every model in P, A, B-mild and B-strong. **B-hidden** uses the same matrix minus the four 30/90-day columns (`log1p_frequency_30d`, `log1p_frequency_90d`, `log1p_monetary_30d`, `log1p_monetary_90d`): 25 columns.
+
+### D20. Estimators (all target the ATT)
+1. **Naive difference:** purchase rate of the sent group minus that of the comparison group; Wald SE. This is what a dashboard comparing "SMS vs no SMS" customers reports.
+2. **Regression adjustment (OLS imputation):** fit purchase ~ covariates on the comparison group by OLS, predict each sent client's no-SMS purchase probability, ATT = mean(observed − predicted) over the sent group. SE = residual variance of the sent group / n + HC2 coefficient uncertainty at the sent group's mean covariates.
+3. **Propensity-score matching:** logistic propensity model (scikit-learn defaults: L2, C = 1, on the standardized covariates), 1:1 nearest-neighbour matching on the log-odds with replacement, caliper 0.2 SD of the log-odds (Austin 2011); sent clients with no match inside the caliper are dropped (the share matched is reported). Abadie–Imbens (2006) variance with each comparison client's outcome variance from its nearest comparison neighbour; propensity estimation is ignored in the SE.
+4. **Inverse-probability weighting:** same propensity model, clipped to [0.01, 0.99]; sent clients weight 1, comparison clients weight e/(1 − e), normalized; linearized SE.
+5. **Doubly robust (AIPW):** the IPW weights applied to residuals from a logistic outcome model fitted on the comparison group; linearized SE ignoring nuisance estimation. No cross-fitting (parametric models, ~10^5 rows).
+6. **Regression discontinuity** (Scenario A only): D21.
+All intervals are 95%, estimate ± 1.96 SE (the RD interval as in D21).
+
+### D21. Regression discontinuity at the Scenario A cut-off
+**Decision:** running variable = percentile rank of 90-day spend (0–100), cut-off 70. Sharp RD by local linear regression with separate slopes either side and a triangular kernel, with two intervals at each bandwidth:
+- **conventional:** local-linear estimate ± 1.96 HC1 SE;
+- **robust bias-corrected** (Calonico, Cattaneo & Titiunik 2014) with pilot bandwidth equal to the main bandwidth, for which the bias-corrected estimate and robust SE equal the local-quadratic estimate and its HC1 SE. This is the interval current RD practice reports; the conventional one is kept to show what a typical analyst would get.
+**Primary: robust bias-corrected, bandwidth ±5 percentile points; sensitivity ±2.5 and ±10.**
+**RD truth:** the experimental effect for clients within ±5 points of the cut-off (both arms, both sides). RD is scored against this local truth *and* against the Scenario A ATT, because the RD estimates the effect at the margin, while the business question is the effect on everyone targeted.
+**Rejected:** a data-driven MSE-optimal bandwidth. It would need the `rdrobust` package (not in the pinned environment) and would choose a different bandwidth in each draw, which mixes bandwidth selection into the scoring; three fixed, pre-registered bandwidths make the sensitivity visible instead. With the percentile running variable each side of a ±5 band holds about 10,000 clients (≈5,000 in the observational data), so the fixed bandwidths are not starved of data.
+
+### D22. Draws and scoring
+**Decision:** for each scenario, **1,000 draws**. Each draw resamples clients with replacement within each experiment arm (arm sizes fixed), then draws the targeting rule afresh, builds the observational data set and runs every estimator. Seed 20191201, with an independent stream per scenario derived from its name.
+Scoring is against the full-sample truth (the parameter of the resampling world): **bias** = mean(estimate) − truth; **RMSE** = √mean((estimate − truth)²); **coverage** = share of draws whose 95% CI contains the truth. Monte Carlo standard errors are reported (with 1,000 draws, ±0.7 pp on a 95% coverage). Overlap and balance are reported once per scenario on the full sample: propensity distributions by group, share of sent clients matched, effective sample size of the IPW weights, and SMD of every covariate before and after matching and after weighting.
+**Caveat stated with results:** the truth is itself estimated from the experiment; its CI is shown next to every bias, and a bias smaller than that uncertainty is not distinguishable from zero.
+
+### D23. Acceptability rule (for Q4's measurement standard)
+**Decision (approved by the project owner, 2026-12-08):** a method is **acceptable** in a scenario if |bias| ≤ 0.5 pp and coverage ≥ 90%. 0.5 pp is 15% of the +3.32 pp campaign effect, about the error at which a campaign's ROI conclusion could flip at typical SMS costs.
+
+### D24. Attribution gap (Q2, Scenario C)
+**Decision:** for a campaign, **attributed buyers** = every sent client who bought afterwards (the "conversions after send" a campaign report credits); **incremental buyers** = experimental effect among the campaign's clients × number sent. Revenue-equivalent: each buyer weighted by their pre-period average receipt value (the outcome is binary, so this is an assumption, not observed revenue). Report both counts, both revenue-equivalents and the inflation factor attributed / incremental, with percentile bootstrap CIs (2,000 resamples within arm). Two campaigns: (1) the experiment's actual send (all SMS-arm clients); (2) Scenario A's top-30% campaign.
+
+### D25. Converting bias into money
+**Decision:** a bias of b pp means a report states b/100 × n targeted incremental buyers that did not happen (or misses them). It is shown per 100,000 clients targeted, in buyers and in revenue-equivalent (× mean pre-period average receipt value of the scenario's targeted clients). Margin is applied only in the Excel model (Phase 6).
+
+### D26. Holdout sizing (Q5)
+**Decision:** for a campaign list of N = 200,039 clients (the experiment's size) and holdout shares 1, 2, 5, 10, 15 and 20%: Wald SE and CI half-width of the effect, minimum detectable effect at 80% power (two-sided 5%), power to detect the observed +3.32 pp, and incremental buyers forgone (holdout size × 3.32 pp), using the experiment's arm purchase rates. Checked empirically with 1,000 resamples per share (with replacement within arm, since a 90% SMS share of 200,039 exceeds the 99,981 SMS-arm clients): mean CI half-width, coverage of +3.32 pp, share significant.
