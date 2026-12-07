@@ -4,7 +4,19 @@ import argparse
 import sys
 from datetime import date
 
-STEPS = ["check-db", "snapshot", "load-raw", "build", "checks", "benchmark"]
+X5_DOWNLOADED = date(2026, 12, 5)
+HILLSTROM_DOWNLOADED = date(2026, 12, 8)
+
+STEPS = [
+    "check-db",
+    "snapshot",
+    "load-raw",
+    "load-hillstrom",
+    "build",
+    "checks",
+    "benchmark",
+    "hillstrom",
+]
 
 
 def check_db() -> int:
@@ -16,16 +28,23 @@ def check_db() -> int:
 
 
 def snapshot() -> int:
-    from uplift.ingest import verify_x5, write_snapshot
+    from uplift.ingest import verify_hillstrom, verify_x5, write_snapshot
 
-    records = verify_x5()
-    write_snapshot(records, date.today())
-    print(f"verified {len(records)} files; wrote data/SNAPSHOT.md")
+    records, hillstrom = verify_x5(), verify_hillstrom()
+    write_snapshot(records, X5_DOWNLOADED, hillstrom, HILLSTROM_DOWNLOADED)
+    print(f"verified {len(records) + len(hillstrom)} files; wrote data/SNAPSHOT.md")
     return 0
 
 
 def load_raw() -> int:
     from uplift.ingest import load_raw as _load
+
+    _load()
+    return checks()
+
+
+def load_hillstrom() -> int:
+    from uplift.ingest import load_hillstrom as _load
 
     _load()
     return checks()
@@ -50,6 +69,12 @@ def benchmark() -> int:
     return _run()
 
 
+def hillstrom() -> int:
+    from uplift.hillstrom_run import main as _run
+
+    return _run()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="uplift")
     parser.add_argument("step", choices=STEPS)
@@ -58,9 +83,11 @@ def main(argv: list[str] | None = None) -> int:
         "check-db": check_db,
         "snapshot": snapshot,
         "load-raw": load_raw,
+        "load-hillstrom": load_hillstrom,
         "build": build,
         "checks": checks,
         "benchmark": benchmark,
+        "hillstrom": hillstrom,
     }
     return step[args.step]()
 

@@ -15,6 +15,6 @@ extended_capitalisation_policy = upper
 [sqlfluff:rules:capitalisation.identifiers]
 extended_capitalisation_policy = lower
 
-# "target" is the X5 dataset's own outcome column name.
+# "target" (X5) and "conversion" (Hillstrom) are the source datasets' own column names.
 [sqlfluff:rules:references.keywords]
-ignore_words = target
+ignore_words = target,conversion

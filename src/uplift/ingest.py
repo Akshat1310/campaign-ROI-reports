@@ -27,6 +27,26 @@ X5_FILES: dict[str, str] = {
     ),
 }
 
+# Hillstrom MineThatData e-mail experiment (Phase 4b). The author's original CSV is loaded;
+# the scikit-uplift copy (what sklift.datasets.fetch_hillstrom downloads) holds the same rows.
+HILLSTROM_DIR = RAW_DIR / "hillstrom"
+HILLSTROM_FILES: dict[str, tuple[str, str]] = {
+    "minethatdata_original.csv": (
+        "http://www.minethatdata.com/"
+        "Kevin_Hillstrom_MineThatData_E-MailAnalytics_DataMiningChallenge_2008.03.20.csv",
+        "0e5893329d8b93cefecc571777672028290ab69865718020c78c7284f291aece",
+    ),
+    "hillstorm_no_indices.csv.gz": (
+        "https://github.com/maks-sh/scikit-uplift-data/releases/download/"
+        "hillstrom-v1/hillstorm_no_indices.csv.gz",
+        "bab6578f60db5d792f1c2372c502f029152a5249cf5ea84390f3b7f885d7234f",
+    ),
+}
+HILLSTROM_COLUMNS = (
+    "recency, history_segment, history, mens, womens, zip_code, newbie, channel, segment, "
+    "visit, conversion, spend"
+)
+
 
 @dataclass(frozen=True)
 class FileRecord:
@@ -67,6 +87,42 @@ def verify_x5(x5_dir: Path = RAW_DIR / "x5") -> list[FileRecord]:
     return records
 
 
+def verify_hillstrom(directory: Path = HILLSTROM_DIR) -> list[FileRecord]:
+    """Check both Hillstrom copies against the SHA-256 recorded at download (2026-12-08)."""
+    records = []
+    for name, (url, expected) in HILLSTROM_FILES.items():
+        path = directory / name
+        if not path.exists():
+            raise FileNotFoundError(f"{path} is missing; download it from {url}")
+        actual = sha256_of(path)
+        if actual != expected:
+            raise ValueError(f"{name}: SHA-256 {actual} does not match recorded {expected}")
+        records.append(FileRecord(name, url, path.stat().st_size, actual, count_csv_rows(path)))
+    return records
+
+
+def load_hillstrom(directory: Path = HILLSTROM_DIR) -> int:
+    """Create raw.hillstrom, COPY the original CSV into it and (re)create its mart views."""
+    from uplift.db import ensure_database, pg_connect, run_sql_file
+
+    verify_hillstrom(directory)
+    ensure_database()
+    with pg_connect() as conn:
+        run_sql_file(conn, REPO_ROOT / "sql" / "01_raw" / "02_create_hillstrom.sql")
+        with conn.cursor() as cur:
+            options = "FORMAT csv, HEADER true"
+            copy_sql = f"COPY raw.hillstrom ({HILLSTROM_COLUMNS}) FROM STDIN WITH ({options})"
+            with cur.copy(copy_sql) as copy:
+                copy.write((directory / "minethatdata_original.csv").read_bytes())
+            rows = cur.rowcount
+        conn.commit()
+        conn.execute("CREATE SCHEMA IF NOT EXISTS mart")
+        for view in ("03_v_hillstrom_customers.sql", "04_v_hillstrom_targeting_a.sql"):
+            run_sql_file(conn, REPO_ROOT / "sql" / "05_views" / view)
+    print(f"raw.hillstrom: {rows:,} rows")
+    return rows
+
+
 RAW_TABLES = ["clients", "products", "purchases", "uplift_train", "uplift_test"]
 
 
@@ -91,7 +147,23 @@ def load_raw(x5_dir: Path = RAW_DIR / "x5", chunk: int = 1 << 22) -> dict[str, i
     return loaded
 
 
-def write_snapshot(records: list[FileRecord], downloaded: date) -> None:
+def _table(records: list[FileRecord]) -> list[str]:
+    lines = [
+        "| File | Data rows | Size (bytes) | SHA-256 | URL |",
+        "|---|---:|---:|---|---|",
+    ]
+    for r in records:
+        rows = f"{r.rows:,}" if r.rows is not None else ""
+        lines.append(f"| `{r.name}` | {rows} | {r.size:,} | `{r.sha256}` | {r.url} |")
+    return lines
+
+
+def write_snapshot(
+    records: list[FileRecord],
+    downloaded: date,
+    hillstrom: list[FileRecord] | None = None,
+    hillstrom_downloaded: date | None = None,
+) -> None:
     lines = [
         "# Data snapshot",
         "",
@@ -105,11 +177,22 @@ def write_snapshot(records: list[FileRecord], downloaded: date) -> None:
         f"Downloaded {downloaded.isoformat()}. SHA-256 values match those published by "
         "Hugging Face.",
         "",
-        "| File | Data rows | Size (bytes) | SHA-256 | URL |",
-        "|---|---:|---:|---|---|",
+        *_table(records),
+        "",
     ]
-    for r in records:
-        rows = f"{r.rows:,}" if r.rows is not None else ""
-        lines.append(f"| `{r.name}` | {rows} | {r.size:,} | `{r.sha256}` | {r.url} |")
-    lines.append("")
+    if hillstrom:
+        lines += [
+            "## Hillstrom MineThatData e-mail experiment (replication, Phase 4b)",
+            "",
+            "Source: Kevin Hillstrom, MineThatData E-Mail Analytics and Data Mining Challenge "
+            "(https://blog.minethatdata.com/2008/03/minethatdata-e-mail-analytics-and-data.html). "
+            f"Downloaded {hillstrom_downloaded.isoformat()}: the author's original CSV and the "
+            "scikit-uplift copy used by `sklift.datasets.fetch_hillstrom` (MD5 "
+            "`a68a81291f53a14f4e29002629803ba3`, as published in scikit-uplift 0.6.0). The two "
+            "files hold identical rows (checked value by value); the original is loaded. "
+            "SHA-256 values were computed at download.",
+            "",
+            *_table(hillstrom),
+            "",
+        ]
     SNAPSHOT_PATH.write_text("\n".join(lines), encoding="utf-8", newline="\n")
