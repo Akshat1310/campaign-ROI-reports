@@ -1,4 +1,4 @@
-"""Build the clean and mart layers by running the numbered SQL files in order."""
+"""Build the clean and mart layers and the views by running the numbered SQL files in order."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 from uplift.db import pg_connect
 from uplift.ingest import REPO_ROOT
 
-LAYERS = ["02_clean", "03_mart"]
+LAYERS = ["02_clean", "03_mart", "05_views"]
 
 # Session-only settings for the big GROUP BYs and index builds; the server config is untouched.
 SESSION_SETTINGS = {
