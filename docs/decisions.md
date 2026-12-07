@@ -248,3 +248,17 @@ The questions: who responds to the SMS, and is anyone put off (Q7); how many cus
 
 ### D42. Excel reconciliation
 **Decision:** the uplift-by-decile and profit-by-depth tables are exported once from Python; the Excel model recomputes profit, optimal depth and break-even uplift with formulas, and a test asserts that Excel's values equal Python's to the rouble.
+
+## Added after the Phase 5 results (2026-12-08)
+
+None of these changes a pre-registered segment, model, metric or assumption (D37–D42). The pre-registered single-split results stay primary and are reported in full; these additions are labelled as post-results wherever they appear.
+
+### D43. A more precise profit analysis and the decisions it must answer
+**Problem found in the first run:** on the 60,009 test clients, scaled to a 200,039-client list, the 95% interval of profit at any depth is about ±270,000 ₽, because the revenue-equivalent outcome (purchase × the client's average receipt value) varies a lot between clients. The D41 rule ("the shallowest depth whose profit is not distinguishable from the maximum") therefore picks very shallow depths for every score, including random ranking (8%), which has no information about who responds. A rule that recommends a depth for a random ranking is not measuring anything, so its output cannot be the recommendation.
+**Decision (approved by the project owner, 2026-12-08):**
+1. **Compare the decisions a marketing team actually faces, with paired bootstrap intervals** on the same resamples: (a) uplift targeting at depth k vs sending to everyone, for every k; (b) the selected model's top 30% vs the top 30% by 90-day spend (the "best customers" campaign of Scenario A); (c) sending to everyone vs sending to nobody. These differences are paired, so much of the noise they share cancels.
+2. **CUPED on the revenue-equivalent outcome:** within each depth, the arm difference in v·y is adjusted by the client's pre-period average receipt value v: difference − θ·(difference in mean v), θ = cov(v, v·y) / var(v) pooled over both arms in that depth. v is measured before the SMS, so under randomization the adjustment cannot bias the estimate; it only removes noise (the same argument as D14).
+3. **Cross-fitted scores for all 200,039 clients:** 5 folds, stratified by treatment × target (seed 20191201); each fold is scored by every model trained (with the D39 tuning) on the other four folds, so no client is scored by a model that saw them. Evaluation then uses all clients, about 3.3× the test split. The models in different folds differ slightly; that is standard for cross-validated uplift evaluation and is stated with the results.
+4. **The D41 rule is re-applied** on the cross-fitted, CUPED-adjusted curves, and **random ranking is the positive control:** the rule is trusted only if, for random ranking, it does not recommend a depth far below the full list (in expectation random targeting's profit is a straight line, so its best depth is 0% or 100%).
+**Reported:** the pre-registered single-split results (including the rule's failure), then the D43 results, side by side. The model is still chosen by the D40 rule on the test split.
+**Rejected:** dropping the revenue weighting and valuing every incremental buyer at the list's mean receipt value (less noisy, but it ignores that persuadable clients have smaller baskets: in the first run, the causal forest's top decile averages 305 ₽ against about 496 ₽ overall); choosing a new depth rule after seeing which depths it picks.
