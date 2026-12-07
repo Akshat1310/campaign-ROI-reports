@@ -179,8 +179,9 @@ def benchmark_error_plot(
             color=TEXT_SECONDARY,
         )
         ax.set_xlim(lo_lim, hi_lim)
+    tol = f"{tolerance:.2f}".rstrip("0").rstrip(".")
     axes[-1].set_xlabel(
-        f"Error of the estimate (pp): mean and 95% range of draws; shaded = ±{tolerance} pp"
+        f"Error of the estimate (pp): mean and 95% range of draws; shaded = ±{tol} pp"
     )
     h = fig.get_figheight()
     fig.text(
@@ -194,35 +195,41 @@ def benchmark_error_plot(
     return _save(fig, path)
 
 
+def _money(x: float, prefix: str) -> str:
+    """Signed amount with the prefix after the sign: -$221, not $-221."""
+    return f"{'−' if x < 0 else ''}{prefix}{abs(x):,.0f}"
+
+
 def attribution_plot(
     gap: pd.DataFrame,
     path: Path,
     title: str,
     subtitle: str | None = None,
+    quantity: str = "buyers",
+    xlabel: str = "Buyers after the SMS (incremental with 95% interval)",
+    prefix: str = "",
 ) -> Path:
-    """Attributed vs incremental buyers per campaign, horizontal bars on one count axis,
-    each bar labelled with its value (incremental with its 95% interval)."""
+    """Attributed vs incremental `quantity` (buyers, visitors, revenue ($), ...) per
+    campaign, horizontal bars on one axis, each bar labelled with its value (incremental with
+    its 95% interval). `prefix` goes before every number (e.g. "$")."""
     camps = list(gap["campaign"].unique())
     fig, ax = plt.subplots(figsize=(7.5, 1.1 * len(camps) + 1.4))
     rows, labels = [], []
     for c in camps:
         g = gap[gap["campaign"] == c].set_index("measure")
-        rows += [g.loc["incremental buyers"], g.loc["attributed buyers"]]
+        rows += [g.loc[f"incremental {quantity}"], g.loc[f"attributed {quantity}"]]
         labels += [f"{c}: incremental", f"{c}: credited by report"]
     for i, (r, lab) in enumerate(zip(rows, labels, strict=True)):
         incremental = lab.endswith("incremental")
         ax.barh(i, r["value"], height=0.6, color=SERIES if incremental else REFERENCE)
-        text = (
-            f"  {r['value']:,.0f}  [{r['ci_low']:,.0f}, {r['ci_high']:,.0f}]"
-            if incremental
-            else f"  {r['value']:,.0f}"
-        )
+        value, low, high = (_money(r[k], prefix) for k in ("value", "ci_low", "ci_high"))
+        text = f"  {value}  [{low}, {high}]" if incremental else f"  {value}"
         ax.text(r["value"], i, text, va="center", fontsize=8, color=TEXT)
     ax.set_yticks(range(len(rows)), labels, fontsize=8)
     ax.tick_params(axis="y", length=0)
     ax.set_xlim(0, max(r["value"] for r in rows) * 1.25)
-    ax.xaxis.set_major_formatter(matplotlib.ticker.StrMethodFormatter("{x:,.0f}"))
-    ax.set_xlabel("Buyers after the SMS (incremental with 95% interval)")
+    ax.xaxis.set_major_formatter(matplotlib.ticker.StrMethodFormatter(prefix + "{x:,.0f}"))
+    ax.set_xlabel(xlabel)
     _title(ax, title, subtitle)
     return _save(fig, path)
 
@@ -261,4 +268,100 @@ def holdout_plot(
     if subtitle:
         fig.text(0.01, 0.9, subtitle, color=TEXT_SECONDARY, fontsize=9)
     fig.tight_layout(rect=(0, 0, 1, 0.9))
+    return _save(fig, path)
+
+
+# Fixed categorical order for the replication chart: X5, then each Hillstrom campaign.
+# Marker shapes repeat the identity so it never rests on colour alone.
+STUDY_STYLE = {
+    "X5 SMS": ("#257de0", "o"),
+    "Hillstrom Mens e-mail": ("#f47230", "s"),
+    "Hillstrom Womens e-mail": ("#00b894", "^"),
+}
+
+
+def replication_plot(
+    table: pd.DataFrame,
+    path: Path,
+    title: str,
+    subtitle: str | None = None,
+    scenarios: Sequence[str] | None = None,
+    methods: Sequence[str] | None = None,
+    tolerance_pct: float = 15.0,
+    xlim: tuple[float, float] = (-60.0, 120.0),
+) -> Path:
+    """One panel per scenario, one row per method, one marker per study: mean bias as a
+    percentage of that study's true effect, with its 95% interval (D27), the +/- tolerance
+    band shaded. `table` needs columns study, scenario, method, rel_bias, rel_low, rel_high
+    (all in %). Values beyond the axis are drawn at the edge with their value written."""
+    scenarios = list(scenarios or table["scenario"].unique())
+    methods = list(methods or table["method"].unique())
+    studies = [s for s in STUDY_STYLE if s in set(table["study"])]
+    lo_lim, hi_lim = xlim
+    offsets = np.linspace(-0.27, 0.27, len(studies))
+    fig, axes = plt.subplots(
+        len(scenarios),
+        1,
+        figsize=(7.5, (0.5 * len(methods) + 0.55) * len(scenarios) + 1.1),
+        sharex=True,
+    )
+    axes = np.atleast_1d(axes)
+    for ax, sc in zip(axes, scenarios, strict=True):
+        ax.axvspan(-tolerance_pct, tolerance_pct, color=GRID, zorder=0)
+        ax.axvline(0, color=REFERENCE, linewidth=1, zorder=1)
+        for i, m in enumerate(reversed(methods)):
+            for off, st in zip(offsets, studies, strict=True):
+                row = table[(table["study"] == st) & (table["scenario"] == sc)]
+                row = row[row["method"] == m]
+                if row.empty:
+                    continue
+                r = row.iloc[0]
+                color, marker = STUDY_STYLE[st]
+                y = i + off
+                seg = np.clip([r["rel_low"], r["rel_high"]], lo_lim, hi_lim)
+                ax.plot(seg, [y, y], color=color, linewidth=2, zorder=2, solid_capstyle="round")
+                shown = float(np.clip(r["rel_bias"], lo_lim, hi_lim))
+                ax.scatter(shown, y, s=42, color=color, marker=marker, zorder=3, edgecolor="white")
+                if r["rel_bias"] != shown:
+                    ax.annotate(
+                        f"{r['rel_bias']:+,.0f}%",
+                        (shown, y),
+                        xytext=(-7 if r["rel_bias"] > 0 else 7, 0),
+                        textcoords="offset points",
+                        ha="right" if r["rel_bias"] > 0 else "left",
+                        va="center",
+                        fontsize=7,
+                        color=TEXT,
+                        bbox={"facecolor": "white", "edgecolor": "none", "pad": 1},
+                        zorder=4,
+                    )
+        ax.set_yticks(range(len(methods)), list(reversed(methods)), fontsize=8)
+        ax.tick_params(axis="y", length=0)
+        ax.set_ylim(-0.6, len(methods) - 0.4)
+        ax.set_title(sc, loc="left", fontsize=9, color=TEXT_SECONDARY)
+        ax.set_xlim(lo_lim, hi_lim)
+    axes[-1].set_xlabel(
+        f"Bias as % of the true effect: mean and 95% interval; shaded = ±{tolerance_pct:g}%"
+    )
+    handles = [
+        plt.Line2D([], [], color=STUDY_STYLE[s][0], marker=STUDY_STYLE[s][1], linewidth=2, label=s)
+        for s in studies
+    ]
+    h = fig.get_figheight()
+    fig.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.01, 1 - 0.62 / h),
+        ncol=len(studies),
+        frameon=False,
+        fontsize=8,
+    )
+    fig.text(
+        0.01, 1 - 0.12 / h, title, ha="left", va="top", fontsize=12, fontweight="bold", color=TEXT
+    )
+    if subtitle:
+        fig.text(
+            0.01, 1 - 0.40 / h, subtitle, ha="left", va="top", color=TEXT_SECONDARY, fontsize=9
+        )
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.95 / h))
     return _save(fig, path)

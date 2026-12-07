@@ -76,41 +76,62 @@ def build_setups(df: pd.DataFrame) -> dict[str, Setup]:
     }
 
 
-def truths(df: pd.DataFrame, setups: dict[str, Setup]) -> pd.DataFrame:
-    y, t = df["target"].to_numpy(float), df["treatment_flg"].to_numpy().astype(bool)
+def truths(
+    y: np.ndarray,
+    t: np.ndarray,
+    setups: dict[str, Setup],
+    rd_half_width: float = RD_TRUTH_HALF_WIDTH,
+) -> pd.DataFrame:
+    """Experimental truth per scenario: the ATT and, for a rule with a cut-off, the effect
+    within rd_half_width of it."""
+    y, t = np.asarray(y, float), np.asarray(t).astype(bool)
     rows = []
     for name, s in setups.items():
         e = targeted_effect(y, t, s.scenario.prob)
         rows.append({"scenario": name, "truth": "ATT", **e.__dict__})
         if s.scenario.running is not None:
-            b = band_effect(y, t, s.scenario.running, CUTOFF, RD_TRUTH_HALF_WIDTH)
+            b = band_effect(y, t, s.scenario.running, s.scenario.cutoff, rd_half_width)
             rows.append({"scenario": name, "truth": "near cut-off", **b.__dict__})
     return pd.DataFrame(rows)
 
 
-def save_draw_truths(df: pd.DataFrame, setups: dict[str, Setup], n_draws: int = N_DRAWS) -> Path:
-    """Experimental truth inside every resample, to put an interval on each measured bias."""
-    y, t = df["target"].to_numpy(float), df["treatment_flg"].to_numpy().astype(bool)
-    out = pd.concat(
-        draw_truths(y, t, s.scenario, n_draws, SEED, RD_TRUTH_HALF_WIDTH) for s in setups.values()
+@dataclass(frozen=True)
+class StudyResults:
+    truth: pd.DataFrame
+    draws: pd.DataFrame
+    draw_truths: pd.DataFrame
+    hidden_paired: pd.DataFrame
+
+
+def run_study(
+    y: np.ndarray,
+    t: np.ndarray,
+    setups: dict[str, Setup],
+    n_draws: int = N_DRAWS,
+    seed: int = SEED,
+    bandwidths: tuple[float, ...] = BANDWIDTHS,
+    rd_half_width: float = RD_TRUTH_HALF_WIDTH,
+    n_jobs: int = 1,
+    log: bool = True,
+) -> StudyResults:
+    """The whole benchmark on one experiment: truths, every scenario's draws, the truth inside
+    each resample (D27) and B-hidden's models on B-strong's resamples and rule draws (same
+    scenario name, so the same seeds). Paired with the B-strong draws, the difference between
+    the two estimates of a method isolates what hiding the targeting variables costs."""
+    y, t = np.asarray(y, float), np.asarray(t).astype(bool)
+    parts = []
+    for name, s in setups.items():
+        start = time.time()
+        bw = bandwidths if s.scenario.running is not None else ()
+        parts.append(run_scenario(y, t, s.covariates, s.scenario, n_draws, seed, bw, n_jobs))
+        if log:
+            print(f"{name}: {n_draws} draws in {time.time() - start:.0f} s", flush=True)
+    dtruths = pd.concat(
+        draw_truths(y, t, s.scenario, n_draws, seed, rd_half_width) for s in setups.values()
     )
-    path = RESULTS / "benchmark_draw_truths.csv"
-    out.to_csv(path, index=False)
-    return path
-
-
-def save_hidden_paired(
-    df: pd.DataFrame, setups: dict[str, Setup], n_draws: int = N_DRAWS, n_jobs: int = 1
-) -> Path:
-    """B-hidden's models on B-strong's resamples and rule draws (same scenario name, so the
-    same seeds). Paired with the B-strong draws, the difference between the two estimates of
-    a method isolates what hiding the targeting variables costs, free of the truth's noise."""
-    y, t = df["target"].to_numpy(float), df["treatment_flg"].to_numpy().astype(bool)
-    s = setups["B-strong"]
-    out = run_scenario(y, t, setups["B-hidden"].covariates, s.scenario, n_draws, SEED, (), n_jobs)
-    path = RESULTS / "benchmark_hidden_paired.csv"
-    out.to_csv(path, index=False)
-    return path
+    strong = setups["B-strong"].scenario
+    paired = run_scenario(y, t, setups["B-hidden"].covariates, strong, n_draws, seed, (), n_jobs)
+    return StudyResults(truths(y, t, setups, rd_half_width), pd.concat(parts), dtruths, paired)
 
 
 def main(n_draws: int = N_DRAWS, n_jobs: int | None = None) -> int:
@@ -120,17 +141,11 @@ def main(n_draws: int = N_DRAWS, n_jobs: int | None = None) -> int:
     y, t = df["target"].to_numpy(float), df["treatment_flg"].to_numpy().astype(bool)
     setups = build_setups(df)
 
-    truths(df, setups).to_csv(RESULTS / "benchmark_truth.csv", index=False)
-
-    parts = []
-    for name, s in setups.items():
-        start = time.time()
-        bw = BANDWIDTHS if s.scenario.running is not None else ()
-        parts.append(run_scenario(y, t, s.covariates, s.scenario, n_draws, SEED, bw, n_jobs))
-        print(f"{name}: {n_draws} draws in {time.time() - start:.0f} s", flush=True)
-    pd.concat(parts).to_csv(RESULTS / "benchmark_draws.csv", index=False)
-    save_draw_truths(df, setups, n_draws)
-    save_hidden_paired(df, setups, n_draws, n_jobs)
+    res = run_study(y, t, setups, n_draws, SEED, BANDWIDTHS, RD_TRUTH_HALF_WIDTH, n_jobs)
+    res.truth.to_csv(RESULTS / "benchmark_truth.csv", index=False)
+    res.draws.to_csv(RESULTS / "benchmark_draws.csv", index=False)
+    res.draw_truths.to_csv(RESULTS / "benchmark_draw_truths.csv", index=False)
+    res.hidden_paired.to_csv(RESULTS / "benchmark_hidden_paired.csv", index=False)
 
     value = df["avg_receipt_value"].to_numpy(float)
     campaigns = {
