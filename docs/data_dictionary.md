@@ -1,6 +1,6 @@
 # Data dictionary: X5 RetailHero
 
-All facts below were checked on the downloaded files (`data/SNAPSHOT.md`) with DuckDB on 2026-12-05, unless marked otherwise.
+All facts below were first profiled on the downloaded files (`data/SNAPSHOT.md`) with DuckDB on 2026-12-05, then re-computed in PostgreSQL by `sql/06_analysis/01_data_audit.sql` (run and compared in `notebooks/01_audit.ipynb`).
 
 ## Source, terms and what is not documented
 
@@ -47,11 +47,11 @@ Category names are hashed, so categories can be grouped but not named.
 | `purchase_sum` | numeric | Receipt total in roubles (receipt-level, repeated on each line) | 0 to 35,149.04; median receipt 282. Line amounts (money + points) reconcile to it only approximately: median gap 0.63, 99th percentile 766. `purchase_sum` is treated as the authoritative receipt total |
 | `store_id` | text | Store key | 13,882 stores |
 | `product_id` | text | Product key | 42,530 distinct |
-| `product_quantity` | numeric | Quantity on the line | 0 to 14,941; **2,707,278 lines with quantity 0** (22.7% of receipts contain at least one) |
+| `product_quantity` | numeric | Quantity on the line | 0 to 14,941; never fractional. **2,707,278 lines with quantity 0** (22.7% of receipts contain at least one), all on products with `netto` = 1 and 99.7% of them paid with money: most likely goods sold by weight with the weight truncated to a whole number (see `docs/decisions.md` D5) |
 | `trn_sum_from_iss` | numeric | Line amount paid with money | No nulls, none negative |
 | `trn_sum_from_red` | numeric | Line amount paid with points | **42,743,212 null (93%)** |
 
-No fully duplicated rows. Two receipts contain the same product on more than one line. There are 8,045,229 receipts by (`client_id`, `transaction_id`) (= 8,045,201 ids + 28 shared). Receipts per client: minimum 1, 10th percentile 4, median 15, 90th percentile 42, 99th percentile 85.
+No fully duplicated rows, and no receipt lists the same product on more than one line. (Grouping by `transaction_id` alone shows two such cases, but both are ids shared by two clients, i.e. two different receipts.) There are 8,045,229 receipts by (`client_id`, `transaction_id`) (= 8,045,201 ids + 28 shared). Receipts per client: minimum 1, 10th percentile 4, median 15, 90th percentile 42, 99th percentile 85.
 
 ### `uplift_train` (200,039 rows; the experiment)
 | Column | Type | Meaning | Profile |
@@ -63,10 +63,14 @@ No fully duplicated rows. Two receipts contain the same product on more than one
 ### `uplift_test` (200,123 rows)
 `client_id` only. Unlabelled, so it is **never used for any estimate** in this project. It is loaded only so the raw layer is a complete copy.
 
+### Who is in the data: recently active clients
+Every one of the 400,162 clients made a purchase in the last 23 days of the history (recency 1–23 days as of 2019-03-19; 58% within the last 6 days), and this holds equally for experiment and non-experiment clients. Purchase histories mostly start at the beginning of the window (median first purchase 2018-11-28). The dataset is therefore a sample of currently active loyalty-card customers, not the whole customer base. Consequences: recency has little range and is a weak targeting variable here; spend and frequency carry most of the variation; results describe active customers only.
+
 ## Issues carried into cleaning (Phase 2)
-1. Impossible ages: rule to be fixed in `docs/decisions.md` (proposed: set to null outside 14–100 and add an "unknown" age band).
-2. `first_redeem_date` after the history end: post-treatment information; cap or drop it.
-3. Receipt key = (`client_id`, `transaction_id`).
-4. Receipt-level columns repeat on every line; aggregate them once per receipt, never sum them over lines.
-5. Zero-quantity lines: profile what they are (e.g. weighed goods) before deciding.
-6. Gender "U" is 46% of clients; keep it as its own level.
+All resolved in Phase 2; the rules are in `docs/decisions.md`.
+1. Impossible ages → NULL and an "unknown" age band (D2).
+2. `first_redeem_date` after the history end → NULL, plus a `redeemed_by_ref_date` flag (D3).
+3. Receipt key = (`client_id`, `transaction_id`) (D4).
+4. Receipt-level columns are taken once per receipt in `clean.receipts` / `mart.fact_receipt`; verified constant within every receipt (D4).
+5. Zero-quantity lines are kept; quantity is not used as a units measure (D5).
+6. Gender "U" (46% of clients) is kept as its own level (D8).
