@@ -49,3 +49,34 @@ Each entry records what was decided, why, and what was rejected. Dates are when 
 ### D10. Train/validation split for uplift models — deferred
 **Decision:** the `split` column in `fact_experiment` is added in Phase 5, when the uplift models are specified, not now.
 **Reason:** the split ratio and stratification belong with the modelling decisions, and Phases 3–4 use the full experiment.
+
+## Experiment readout (Phase 3) — pre-registered 2026-12-07, before any outcome was compared between arms
+
+### D11. Randomization gate
+**Decision:** the experiment is analysed as randomized only if both checks pass:
+1. **Covariate balance:** |standardized mean difference| < 0.1 for every pre-specified covariate (D12). SMD = (mean in SMS arm − mean in control arm) / √((variance SMS + variance control) / 2); for a category level, the means are proportions.
+2. **Sample-ratio mismatch (SRM):** a chi-square goodness-of-fit test of the arm sizes against a 50/50 split, failing if p < 0.001.
+If either fails, no effect is reported until the cause is found.
+**Reason:** no source states how X5 assigned the SMS, so randomization must be tested, not assumed. The 0.1 SMD threshold is the usual rule of thumb (Austin 2009). The SRM threshold is strict because SRM is a single check on a very large sample, where even tiny assignment bugs show up, and a false alarm would block the whole project. The intended ratio is not published; the sklift documentation describes the treatment share as about 0.5, so 50/50 is tested.
+
+### D12. Covariates
+**Decision:** balance is checked on all pre-period features in `mart.client_features`: recency, frequency (total, 30-day, 90-day), spend (total, 30-day, 90-day), average and median receipt value, basket size, average days between receipts, points received and spent, share of receipts with points spent, store count, own-brand share, alcohol share, days since card issue, days since first purchase, plus each level of gender, age band and `redeemed_by_ref_date`. The same set is used for regression adjustment (D15), with heavy-tailed counts and amounts (frequency, spend, receipt values, points, store count) entered as log(1 + x), and age entered through its bands (so the 1,779 unknown ages need no imputation). Missing values in the two variables that can be missing (average days between receipts: single-receipt clients; product shares: 3 clients) are set to 0 with a missing-indicator column.
+**Reason:** every variable is measured before the SMS, so adjusting for it cannot bias the estimate; using all of them avoids choosing covariates after seeing results.
+
+### D13. Primary estimate and intervals
+**Decision:** the primary estimate is the average treatment effect on all 200,039 labelled clients: ATE = P(buy | SMS) − P(buy | no SMS), in percentage points. Two 95% intervals are reported: Wald (unpooled standard error) and bootstrap percentile with 2,000 resamples drawn within each arm (arm sizes fixed), seed 20191201.
+**Pipeline check:** the result must reproduce the publicly reported purchase rates of 63.65% (SMS) and 60.33% (control), a difference of +3.32 pp, to two decimals. Any gap is investigated before going further.
+
+### D14. CUPED
+**Decision:** a CUPED estimate uses one pre-specified covariate, the number of receipts in the last 30 days (`frequency_30d`): Y_adj = Y − θ(X − mean X), θ = cov(X, Y) / var(X) on the pooled sample.
+**Reason:** CUPED's covariate should be the pre-period version of the outcome. The binary analogue, "bought in the last 30 days", is 1 for every client in this data, so it carries no information; the count of recent receipts is the closest informative version.
+
+### D15. Regression adjustment
+**Decision:** two adjusted estimates, both with the D12 covariates:
+1. **Linear probability model with treatment × centred-covariate interactions** (Lin 2013), heteroscedasticity-robust HC2 standard errors. The treatment coefficient is the ATE.
+2. **Logistic regression** (treatment + covariates, no interactions), with the ATE taken as the average marginal effect of treatment (average over all clients of the predicted probability with SMS minus without), delta-method standard error.
+For each, report the estimate, its 95% CI and the variance reduction, 1 − (SE adjusted / SE unadjusted)².
+**Reason:** under randomization, adjustment does not change what is estimated, only its precision. Lin's interacted model cannot reduce precision asymptotically, even when the linear model is wrong; the logistic version respects the 0–1 outcome. The headline number stays the simple difference (D13), with adjusted versions shown alongside.
+
+### D16. Per-segment ground truth
+**Decision:** segment-level experimental effects are computed in Phase 4 (for each targeting scenario's targeted group) and Phase 5 (pre-registered segments, Holm correction), not here.
