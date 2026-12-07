@@ -139,3 +139,15 @@ Scoring is against the full-sample truth (the parameter of the resampling world)
 
 ### D26. Holdout sizing (Q5)
 **Decision:** for a campaign list of N = 200,039 clients (the experiment's size) and holdout shares 1, 2, 5, 10, 15 and 20%: Wald SE and CI half-width of the effect, minimum detectable effect at 80% power (two-sided 5%), power to detect the observed +3.32 pp, and incremental buyers forgone (holdout size × 3.32 pp), using the experiment's arm purchase rates. Checked empirically with 1,000 resamples per share (with replacement within arm, since a 90% SMS share of 200,039 exceeds the 99,981 SMS-arm clients): mean CI half-width, coverage of +3.32 pp, share significant.
+
+## Added after the Phase 4 results (2026-12-08)
+
+None of these changes a pre-registered estimator, scenario, metric or the acceptability rule (D17–D26); they add uncertainty and context to the results.
+
+### D27. Intervals on each measured bias, a paired hidden-variable comparison, and holdout sizing for a targeted list
+**Decision:**
+1. **Bias intervals.** The experimental truth is recomputed inside every bootstrap resample (same seeds, so the same clients). The standard deviation of (estimate − truth) across the 1,000 resamples is the sampling SE of a measured bias, including the noise of the experimental truth; each bias is reported with a 95% interval, and called real only if that interval excludes 0. RD is scored the same way against the near-cut-off truth.
+2. **Paired B-hidden comparison.** B-hidden's models are re-run on exactly B-strong's resamples and rule draws. Both scenarios then have the same truth in every draw, so the per-draw difference between the two estimates of a method measures what hiding the targeting variables costs, free of the truth's noise.
+3. **Holdout for a targeted list.** The D26 formula is also applied to the Scenario A list (60,011 clients, effect +1.07 pp), at holdout shares 5–50%.
+**Reason:** a measured bias of 0.3–0.5 pp is the same size as the experimental truth's own noise (±0.3–0.6 pp), so the pre-registered point bias alone cannot say whether such a bias is real; the RD truth in particular is noisy (±1.2 pp). The paired comparison answers the B-hidden question the unpaired one could not. The targeted-list holdout shows that holdout size depends on the expected effect, which the 200,039-client calculation alone hides.
+**Effect on conclusions:** under the pre-registered rule, propensity matching passes in B-hidden (bias +0.45 pp, coverage 92.7%), but the paired comparison shows its estimate moves by the same +0.48 pp as IPW and AIPW (whose moves of +0.52 and +0.50 pp are clearly non-zero). The write-up reports the rule's verdict and this caveat side by side.
