@@ -140,9 +140,12 @@ def regression_att(y: np.ndarray, t: np.ndarray, x: np.ndarray) -> Estimate:
     no-SMS outcome, ATT = mean(y - prediction) over the targeted. The SE adds the residual
     variance of the targeted to the HC2 uncertainty of the coefficients at the targeted
     mean of x."""
-    # A rare flag (e.g. 3 clients with missing product shares) can be constant in the
-    # comparison group of a resample; it then carries no information and is dropped.
-    x = x[:, x[~t].std(axis=0) > 0]
+    # A column can be constant in the comparison group: a rare flag in a resample, or a
+    # spend band that only targeted clients reach under a cut-off rule. It then carries no
+    # information and is dropped (as R's lm aliases it). Tested with max - min, which is
+    # exact: the floating-point SD of a constant column can be ~1e-17 rather than 0, and
+    # keeping it makes the design singular and the coefficients explode.
+    x = x[:, np.ptp(x[~t], axis=0) > 0]
     x1 = np.column_stack([np.ones(len(x)), x])
     fit = sm.OLS(y[~t], x1[~t]).fit(cov_type="HC2")
     resid = y[t] - x1[t] @ fit.params

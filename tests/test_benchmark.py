@@ -274,3 +274,19 @@ def test_score_reports_bias_interval_from_paired_errors():
     s = score(draws, {"s": 1.0}).iloc[0]
     assert s["bias_se"] == pytest.approx(1.0)
     assert s["bias_ci_low"] == pytest.approx(1.0 - 1.959964)
+
+
+def test_regression_drops_columns_constant_in_the_comparison_group():
+    """A standardized dummy that is 0 for every comparison client is a non-zero constant
+    there, collinear with the intercept; it must be dropped, not fitted."""
+    rng = np.random.default_rng(5)
+    n = 20_000
+    t = rng.random(n) < 0.3
+    x = rng.normal(size=n)
+    band = (t & (rng.random(n) < 0.5)).astype(float)  # only targeted clients are in this band
+    design = np.column_stack([x, band, 1 - band])
+    design = (design - design.mean(axis=0)) / design.std(axis=0)
+    y = rng.binomial(1, 0.3 + 0.05 * t + 0.05 * (x > 0)).astype(float)
+    e = regression_att(y, t, design)
+    assert abs(e.estimate - 0.05) < 0.02
+    assert np.isfinite(e.se) and e.se < 0.02
