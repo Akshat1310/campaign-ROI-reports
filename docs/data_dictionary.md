@@ -18,7 +18,7 @@ All facts below were checked on the downloaded files (`data/SNAPSHOT.md`) with D
 | `client_id` | text (10 hex chars) | Client key | Unique; no nulls |
 | `first_issue_date` | timestamp | Date the loyalty card was issued | 2017-04-04 → 2019-03-15 |
 | `first_redeem_date` | timestamp | Date points were first redeemed | 2017-04-11 → **2019-11-20**; 35,469 null (never redeemed); **44,953 (11.2%) after the end of the purchase history**; 536 earlier than issue date |
-| `age` | integer | Age as recorded | **−7,491 to 1,901**. 730 rows < 14 and 1,049 rows > 100 (0.45% in total); median 45 |
+| `age` | integer | Age as recorded | **−7,491 to 1,901**. 730 rows < 14 and 1,049 rows > 100 (0.44% in total); median 45 |
 | `gender` | text | F / M / U | F 147,649; M 66,807; **U (unknown) 185,706 (46%)** |
 
 **Leakage warning:** `first_redeem_date` extends beyond the end of the purchase history (the campaign is after 2019-03-18), so for some clients it records behaviour after the SMS. It must not be used as a pre-period feature. The cleaning rule (Phase 2) caps it at the history end date or derives only "had redeemed by 2019-03-18".
