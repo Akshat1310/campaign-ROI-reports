@@ -45,14 +45,31 @@ ALTER TABLE mart.fact_purchase_line ADD PRIMARY KEY (receipt_key, product_key);
 CREATE INDEX fact_purchase_line_client_idx ON mart.fact_purchase_line (client_key);
 CREATE INDEX fact_purchase_line_product_idx ON mart.fact_purchase_line (product_key);
 
+-- split (D38): inside each treatment x target stratum, the first 30% by a salted hash
+-- of client_id go to test, so the split is exactly stratified and reproducible.
 DROP TABLE IF EXISTS mart.fact_experiment;
 CREATE TABLE mart.fact_experiment AS
+WITH ordered AS (
+    SELECT
+        c.client_key,
+        e.client_id,
+        e.treatment_flg,
+        e.target,
+        ROW_NUMBER() OVER (
+            PARTITION BY e.treatment_flg, e.target
+            ORDER BY MD5('20191201' || e.client_id)
+        ) AS stratum_pos,
+        COUNT(*) OVER (PARTITION BY e.treatment_flg, e.target) AS stratum_size
+    FROM clean.experiment AS e
+    INNER JOIN mart.dim_client AS c ON e.client_id = c.client_id
+)
+
 SELECT
-    c.client_key,
-    e.client_id,
-    e.treatment_flg,
-    e.target
-FROM clean.experiment AS e
-INNER JOIN mart.dim_client AS c ON e.client_id = c.client_id;
+    client_key,
+    client_id,
+    treatment_flg,
+    target,
+    CASE WHEN stratum_pos <= FLOOR(0.3 * stratum_size) THEN 'test' ELSE 'train' END AS split
+FROM ordered;
 
 ALTER TABLE mart.fact_experiment ADD PRIMARY KEY (client_key);

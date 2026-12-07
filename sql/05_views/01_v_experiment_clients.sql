@@ -29,6 +29,7 @@ SELECT
     f.share_receipts_points_spent,
     f.store_count,
     f.own_brand_share,
-    f.alcohol_share
+    f.alcohol_share,
+    e.split
 FROM mart.fact_experiment AS e
 INNER JOIN mart.client_features AS f ON e.client_key = f.client_key;
