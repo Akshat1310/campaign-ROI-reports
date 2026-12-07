@@ -4,7 +4,7 @@ import argparse
 import sys
 from datetime import date
 
-STEPS = ["check-db", "snapshot", "load-raw", "build", "checks"]
+STEPS = ["check-db", "snapshot", "load-raw", "build", "checks", "benchmark"]
 
 
 def check_db() -> int:
@@ -44,6 +44,12 @@ def checks() -> int:
     return 0 if run_checks() else 1
 
 
+def benchmark() -> int:
+    from uplift.benchmark_run import main as _run
+
+    return _run()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="uplift")
     parser.add_argument("step", choices=STEPS)
@@ -54,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         "load-raw": load_raw,
         "build": build,
         "checks": checks,
+        "benchmark": benchmark,
     }
     return step[args.step]()
 

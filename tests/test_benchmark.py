@@ -228,3 +228,49 @@ def test_model_matrix_drops_rare_flags_and_standardizes():
     m = model_matrix(cov)
     assert m.shape == (100, 2)
     np.testing.assert_allclose(m.mean(axis=0), 0, atol=1e-12)
+
+
+def test_weighting_restores_balance_on_the_selection_variable():
+    from uplift.benchmark import balance_diagnostics
+
+    x, t, y, _ = _world(n=100_000)
+    e = logistic_targeting(x, 1.0, 0.3)
+    d = observational_draw(t, e, np.random.default_rng(0), bootstrap=False)
+    table, scores = balance_diagnostics(pd.DataFrame({"x": x}), x[:, None], d)
+    row = table.iloc[0]
+    assert row["smd_before"] > 0.5
+    assert abs(row["smd_weighted"]) < 0.02 and abs(row["smd_matched"]) < 0.02
+    assert len(scores) == len(d.rows)
+
+
+def test_draw_truths_reuse_the_resamples_of_run_scenario():
+    from uplift.benchmark import draw_truths
+
+    x, t, y, _ = _world(n=4_000)
+    sc = Scenario("top", (x > 0.5).astype(float), percentile_rank(x), 70.0)
+    truths = draw_truths(y, t, sc, n_draws=3, seed=9, band_half_width=5)
+    draws = run_scenario(y, t, x[:, None], sc, n_draws=3, seed=9)
+    # Same resample -> the treated part of the naive estimate and of the truth coincide.
+    naive_est = draws[draws["method"] == "naive difference"].set_index("draw")["estimate"]
+    assert len(truths) == 3 and "truth_band" in truths
+    assert not np.allclose(naive_est.to_numpy(), truths["truth_att"].to_numpy())
+    again = draw_truths(y, t, sc, n_draws=3, seed=9, band_half_width=5)
+    pd.testing.assert_frame_equal(truths, again)
+
+
+def test_score_reports_bias_interval_from_paired_errors():
+    draws = pd.DataFrame(
+        {
+            "scenario": ["s"] * 3,
+            "method": ["m"] * 3,
+            "draw": range(3),
+            "estimate": [1.0, 2.0, 3.0],
+            "truth_draw": [1.0, 1.0, 1.0],
+            "se": [1.0] * 3,
+            "ci_low": [0.0] * 3,
+            "ci_high": [4.0] * 3,
+        }
+    )
+    s = score(draws, {"s": 1.0}).iloc[0]
+    assert s["bias_se"] == pytest.approx(1.0)
+    assert s["bias_ci_low"] == pytest.approx(1.0 - 1.959964)

@@ -255,18 +255,24 @@ class Draw:
     treated: np.ndarray
 
 
+def _resample_rows(t: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Stratified bootstrap: resample clients with replacement within each arm."""
+    return np.concatenate(
+        [rng.choice(np.flatnonzero(arm), size=arm.sum(), replace=True) for arm in (t, ~t)]
+    )
+
+
+def _draw_seeds(seed: int, name: str, n_draws: int) -> list[np.random.SeedSequence]:
+    return np.random.SeedSequence([seed, zlib.crc32(name.encode())]).spawn(n_draws)
+
+
 def observational_draw(
     t: np.ndarray, prob: np.ndarray, rng: np.random.Generator, bootstrap: bool
 ) -> Draw:
     """Resample clients within each experiment arm (if `bootstrap`), target each with its
     probability, keep targeted SMS-arm clients (treated) and untargeted control-arm clients."""
     t = np.asarray(t).astype(bool)
-    if bootstrap:
-        rows = np.concatenate(
-            [rng.choice(np.flatnonzero(arm), size=arm.sum(), replace=True) for arm in (t, ~t)]
-        )
-    else:
-        rows = np.arange(len(t))
+    rows = _resample_rows(t, rng) if bootstrap else np.arange(len(t))
     targeted = rng.random(len(rows)) < prob[rows]
     keep = targeted == t[rows]
     return Draw(rows=rows[keep], treated=t[rows][keep])
@@ -322,7 +328,7 @@ def run_scenario(
     """Run every estimator on `n_draws` stratified bootstrap resamples of the experiment, each
     with a fresh draw of the targeting rule. One row per draw x method, with diagnostics."""
     y, t, x = np.asarray(y, float), np.asarray(t).astype(bool), np.asarray(x, float)
-    seeds = np.random.SeedSequence([seed, zlib.crc32(scenario.name.encode())]).spawn(n_draws)
+    seeds = _draw_seeds(seed, scenario.name, n_draws)
 
     def one(i: int) -> list[dict]:
         rng = np.random.default_rng(seeds[i])
@@ -343,12 +349,43 @@ def run_scenario(
     return pd.DataFrame(rows)
 
 
+def draw_truths(
+    y: np.ndarray,
+    t: np.ndarray,
+    scenario: Scenario,
+    n_draws: int,
+    seed: int = SEED,
+    band_half_width: float | None = None,
+) -> pd.DataFrame:
+    """The experimental truth inside each bootstrap resample of `run_scenario` (same seeds,
+    so the same resampled clients): the targeted effect and, for a rule with a cut-off, the
+    effect near the cut-off. The spread of (estimate - truth) across draws is the sampling
+    uncertainty of a measured bias, which includes the noise of the experimental truth."""
+    y, t = np.asarray(y, float), np.asarray(t).astype(bool)
+    rows_out = []
+    for i, ss in enumerate(_draw_seeds(seed, scenario.name, n_draws)):
+        rows = _resample_rows(t, np.random.default_rng(ss))
+        rec = {
+            "scenario": scenario.name,
+            "draw": i,
+            "truth_att": targeted_effect(y[rows], t[rows], scenario.prob[rows]).estimate,
+        }
+        if band_half_width is not None and scenario.running is not None:
+            rec["truth_band"] = band_effect(
+                y[rows], t[rows], scenario.running[rows], scenario.cutoff, band_half_width
+            ).estimate
+        rows_out.append(rec)
+    return pd.DataFrame(rows_out)
+
+
 def score(draws: pd.DataFrame, truth: dict[str, float]) -> pd.DataFrame:
     """Bias, RMSE and 95% CI coverage per scenario x method against `truth[scenario]`, with
     Monte Carlo standard errors for bias and coverage."""
     d = draws.assign(truth=draws["scenario"].map(truth))
     d["error"] = d["estimate"] - d["truth"]
     d["covered"] = (d["ci_low"] <= d["truth"]) & (d["truth"] <= d["ci_high"])
+    if "truth_draw" in d:
+        d["paired_error"] = d["estimate"] - d["truth_draw"]
     g = d.groupby(["scenario", "method"], sort=False)
     out = g.agg(
         truth=("truth", "first"),
@@ -362,6 +399,14 @@ def score(draws: pd.DataFrame, truth: dict[str, float]) -> pd.DataFrame:
     ).reset_index()
     out["bias_mcse"] = out["sd"] / np.sqrt(out["draws"])
     out["coverage_mcse"] = np.sqrt(out["coverage"] * (1 - out["coverage"]) / out["draws"])
+    if "truth_draw" in d:
+        # Sampling SE of the measured bias: the spread of estimate minus the experimental truth
+        # computed on the same resample. A bias whose interval contains 0 is not
+        # distinguishable from the noise of the experiment.
+        se = g["paired_error"].std().to_numpy()
+        out["bias_se"] = se
+        out["bias_ci_low"] = out["bias"] - Z95 * se
+        out["bias_ci_high"] = out["bias"] + Z95 * se
     return out
 
 
@@ -498,3 +543,46 @@ ESTIMATOR_ORDER: list[str] = [
     "inverse-probability weighting",
     "doubly robust (AIPW)",
 ]
+
+
+# --------------------------------------------------------------------------- diagnostics
+
+
+def _smd(x1: np.ndarray, x0: np.ndarray, w0: np.ndarray | None = None) -> np.ndarray:
+    """SMD per column; the denominator is always the unweighted pooled SD of the two groups
+    before adjustment, so the before / after values are comparable."""
+    w0 = np.ones(len(x0)) if w0 is None else w0
+    m0 = (w0[:, None] * x0).sum(axis=0) / w0.sum()
+    pooled = np.sqrt((x1.var(axis=0, ddof=1) + x0.var(axis=0, ddof=1)) / 2)
+    return np.where(pooled > 0, (x1.mean(axis=0) - m0) / np.where(pooled > 0, pooled, 1), 0.0)
+
+
+def balance_diagnostics(
+    covariates: pd.DataFrame, x: np.ndarray, draw: Draw
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """For one observational data set: SMD of every covariate before adjustment, after 1:1
+    caliper matching (matched pairs) and after ATT odds weighting; and the propensity score of
+    every client with its group, for overlap plots. `covariates` are the unstandardized
+    columns shown in the table; `x` is the model matrix the propensity is fitted on."""
+    t = draw.treated
+    cov = covariates.to_numpy(float)[draw.rows]
+    ps = propensity_logit(x[draw.rows], t)
+    c_idx = np.flatnonzero(~t)
+    order = np.argsort(ps[c_idx], kind="stable")
+    c_sorted, c_ps = c_idx[order], ps[c_idx][order]
+    tp = ps[t]
+    pos = np.searchsorted(c_ps, tp)
+    left, right = np.clip(pos - 1, 0, len(c_ps) - 1), np.clip(pos, 0, len(c_ps) - 1)
+    nearest = np.where(np.abs(c_ps[right] - tp) < np.abs(c_ps[left] - tp), right, left)
+    ok = np.abs(c_ps[nearest] - tp) <= CALIPER_SD * ps.std()
+    x1, x0 = cov[t], cov[~t]
+    table = pd.DataFrame(
+        {
+            "covariate": covariates.columns,
+            "smd_before": _smd(x1, x0),
+            "smd_matched": _smd(x1[ok], cov[c_sorted[nearest[ok]]]),
+            "smd_weighted": _smd(x1, x0, _odds_weights(ps)[~t]),
+        }
+    )
+    scores = pd.DataFrame({"propensity": special.expit(ps), "sent": t})
+    return table, scores
