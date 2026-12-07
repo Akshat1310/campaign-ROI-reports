@@ -1,4 +1,4 @@
-# Data dictionary: X5 RetailHero
+# Data dictionary: X5 RetailHero (core) and Hillstrom (replication)
 
 All facts below were first profiled on the downloaded files (`data/SNAPSHOT.md`) with DuckDB on 2026-12-05, then re-computed in PostgreSQL by `sql/06_analysis/01_data_audit.sql` (run and compared in `notebooks/01_audit.ipynb`).
 
@@ -74,3 +74,40 @@ All resolved in Phase 2; the rules are in `docs/decisions.md`.
 4. Receipt-level columns are taken once per receipt in `clean.receipts` / `mart.fact_receipt`; verified constant within every receipt (D4).
 5. Zero-quantity lines are kept; quantity is not used as a units measure (D5).
 6. Gender "U" (46% of clients) is kept as its own level (D8).
+
+---
+
+# Hillstrom MineThatData e-mail experiment (replication data set, Phase 4b)
+
+Profiled in Python and PostgreSQL on 2026-12-08 (`sql/04_checks/03_hillstrom.sql` checks the counts below on every build). Files and checksums: `data/SNAPSHOT.md`.
+
+## Source, terms and what is not documented
+
+- **Source:** Kevin Hillstrom, "MineThatData E-Mail Analytics And Data Mining Challenge", blog post of 2008-03-20, <https://blog.minethatdata.com/2008/03/minethatdata-e-mail-analytics-and-data.html>. The author's CSV is loaded; the copy distributed by scikit-uplift (`fetch_hillstrom`) holds identical rows.
+- **Who is in the data:** "64,000 customers who last purchased within twelve months" (the post); no other selection rule is stated.
+- **Treatment:** the post states the customers were split at random into thirds: an e-mail featuring Mens merchandise, an e-mail featuring Womens merchandise, and no e-mail. The randomization method is not described. Tested here (D28): arm sizes 21,307 / 21,387 / 21,306, SRM p = 0.90; max |SMD| 0.016.
+- **Outcomes:** tracked "during a period of two weeks following the e-mail campaign" (the post). Whether the window starts at send or delivery, and the send date, are not stated.
+- **Licence / terms:** none stated. The post offers the file for download for the challenge. This project uses it for non-commercial educational purposes, with attribution: *data courtesy of Kevin Hillstrom, MineThatData*.
+- **Published results:** the author published no per-arm rates (checked on the challenge post and its "best answer" follow-up, <http://blog.minethatdata.com/2008/05/best-answer-e-mail-analytics-challenge.html>), so there is no published figure to reproduce; Python and SQL are cross-checked against each other instead.
+
+## Table `raw.hillstrom` / view `mart.v_hillstrom_customers` (64,000 rows; one row per customer)
+
+| Source column | View column | Meaning (the post's definition) | Profile |
+|---|---|---|---|
+| — | `customer_key` | Row number in file order (the file has no id) | 1–64,000 |
+| `segment` | `arm` | E-mail received | `mens` 21,307; `womens` 21,387; `control` 21,306 |
+| `recency` | `recency_months` | Months since last purchase | 1–12, all values present; median 6; bumps at 9–10 months (6,441 and 7,565) |
+| `history` | `spend_12m` | Dollars spent in the past year | $29.99–$3,345.93; median $158.11; **7,947 customers (12.4%) at exactly $29.99**, the minimum |
+| `history_segment` | `spend_12m_band` | Band of the past year's spend | 7 bands from "$0–$100" (22,970) to "$1,000 +" (1,308); every value lies inside its band |
+| `mens` | `bought_mens` | Bought Mens merchandise in the past year | 35,266 (55%) |
+| `womens` | `bought_womens` | Bought Womens merchandise in the past year | 35,182 (55%); every customer bought at least one of the two (6,448 both) |
+| `newbie` | `newbie` | New customer in the past twelve months | 32,144 (50%) |
+| `zip_code` | `zip_area` | Urban / Suburban / Rural classification | Suburban 28,776; Urban 25,661; Rural 9,563. Source spells "Surburban"; corrected in the view |
+| `channel` | `channel` | Channels purchased from in the past year | Web 28,217; Phone 28,021; Multichannel 7,762 |
+| `visit` | `visit` | Visited the website in the two weeks after | 0/1; 14.7% over all arms |
+| `conversion` | `conversion` | Bought in the two weeks after | 0/1; 0.90% over all arms; never without a visit |
+| `spend` | `spend` | Dollars spent in the two weeks after | $0–$499; > 0 exactly when `conversion` = 1 |
+
+No missing values. 6,562 rows repeat an earlier row on every column; with coarse features and many customers at the minimum spend these are expected to be different customers, and all are kept (D28).
+
+**Differences from X5 that matter for the replication:** Hillstrom has no purchase counts, so the targeting score uses spend and recency (D29); recency varies widely here, unlike X5; the outcome window (two weeks) is published; and observed post-campaign spend allows the attribution gap in real dollars (D33).
