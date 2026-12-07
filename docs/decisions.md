@@ -197,3 +197,10 @@ Fixed before results, so the replication cannot be judged generously afterwards.
 5. **Hiding the targeting variables shifts the adjusted methods:** in the paired B-hidden comparison, the IPW and AIPW shifts have 95% intervals excluding 0, in the same direction as X5 (upward).
 6. **RD is valid at the cut-off:** the bias of the primary RD against the near-cut-off truth has an interval containing 0.
 Each item is reported as holds / does not hold for each campaign. Separately, the targeted-group effect is compared with the overall effect (in X5 the top 30% responded less); that is a finding about customers, not about methods, and is not a replication criterion.
+
+## Added after the Phase 4b results (2026-12-08)
+
+### D36. Regression adjustment: constant columns are dropped with an exact test
+**Problem found in the first Hillstrom run:** in Scenario A the comparison group is every customer below the spend cut-off, so the four top spend-band dummies are 0 for all of them. D20's regression adjustment already dropped columns constant in the comparison group, but tested this with the floating-point standard deviation, which for a constant standardized column can be ~1e-17 rather than exactly 0. The columns were kept, the design was singular, and the estimates exploded (mean bias 3.8 × 10¹² pp in both campaigns).
+**Decision:** the test is now max − min > 0, which is exact. This is the behaviour D20 already intended (and what R's `lm` does by aliasing such columns); the estimator is unchanged. A unit test fails on the old code and passes on the new.
+**Effect:** Hillstrom Scenario A regression bias is now +3.2 pp (Mens) and +3.3 pp (Womens), still failing. Every other cell of the Hillstrom bias and coverage tables is the same as in the first run (compared on the scored tables; the first run's draw files were overwritten). The X5 benchmark was re-run in full with the fix (`python -m uplift benchmark`, 22 min) and all seven X5 result files are identical to the pre-fix files, value for value (31,000 draws, truths, paired draws, attribution and holdout), so no X5 figure changes.
