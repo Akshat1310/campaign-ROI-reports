@@ -455,6 +455,11 @@ def gain_plot(
         )
     ax.set_xlabel("Share of the list targeted, highest score first (%)")
     ax.set_ylabel(ylabel)
+    ax.yaxis.set_major_formatter(
+        matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1000:+,.0f}k" if v else "0")
+        if gain[column].abs().max() >= 10_000
+        else matplotlib.ticker.StrMethodFormatter("{x:,.0f}")
+    )
     ax.grid(axis="y", color=GRID)
     ax.legend(frameon=False, fontsize=8, loc="best")
     _title(ax, title, subtitle)
@@ -471,6 +476,7 @@ def decile_plot(
 ) -> Path:
     """Observed effect by score decile with 95% CIs; overall effect and break-even marked."""
     fig, ax = plt.subplots(figsize=(7.5, 3.8))
+    ax.set_axisbelow(True)
     x = deciles["decile"]
     ax.bar(x, 100 * deciles["effect"], color=SERIES, width=0.65)
     ax.errorbar(
@@ -488,23 +494,26 @@ def decile_plot(
     ax.axhline(0, color=REFERENCE, linewidth=1)
     ax.axhline(100 * overall, color=TEXT_SECONDARY, linewidth=1, linestyle=(0, (4, 3)))
     ax.text(
-        10.45,
+        10.75,
         100 * overall,
         f"overall {100 * overall:+.2f}",
         va="center",
         fontsize=8,
         color=TEXT_SECONDARY,
+        clip_on=False,
     )
     if break_even is not None:
         ax.axhline(100 * break_even, color="#c2410c", linewidth=1, linestyle=(0, (1, 2)))
         ax.text(
-            10.45,
+            10.75,
             100 * break_even,
             f"break-even {100 * break_even:.2f}",
             va="center",
             fontsize=8,
             color="#c2410c",
+            clip_on=False,
         )
+    ax.set_xlim(0.4, 10.6)
     ax.set_xticks(x, [str(d) for d in x])
     ax.set_xlabel("Decile of predicted uplift (1 = highest), test split")
     ax.set_ylabel("Effect on purchase rate (pp)")
