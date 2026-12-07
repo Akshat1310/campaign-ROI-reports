@@ -138,3 +138,34 @@ def test_evaluation_is_reproducible_and_rewards_a_good_score():
     dec = decile_table(y, t, v, good)
     assert dec["effect"].iloc[:5].mean() > dec["effect"].iloc[5:].mean() + 0.15
     assert dec[["n_sms", "n_control"]].to_numpy().sum() == len(y)
+
+
+def test_cuped_is_unbiased_and_less_noisy():
+    rng = np.random.default_rng(11)
+    full, adjusted = [], []
+    for _ in range(300):
+        n = 4000
+        t = rng.integers(0, 2, n)
+        v = rng.lognormal(6, 0.6, n)
+        y = (rng.random(n) < 0.6 + 0.05 * t).astype(int)
+        score = np.zeros(n)
+        full.append(gain_by_depth(y, t, v, score, np.array([1.0]), n)["incremental_revenue"][0])
+        adjusted.append(
+            gain_by_depth(y, t, v, score, np.array([1.0]), n, adjust=True)["incremental_revenue"][0]
+        )
+    truth = 0.05 * np.exp(6 + 0.6**2 / 2) * 4000
+    assert np.mean(adjusted) == pytest.approx(truth, rel=0.05)
+    assert np.std(adjusted) < 0.9 * np.std(full)
+
+
+def test_cross_fit_scores_every_row_out_of_fold(monkeypatch):
+    monkeypatch.setattr(models, "FOREST_TREES", 100)
+    monkeypatch.setattr(models, "FOREST_GRID", {"min_samples_leaf": [20], "max_features": [1.0]})
+    monkeypatch.setattr(
+        models, "GRID", {"learning_rate": [0.1], "max_leaf_nodes": [15], "min_samples_leaf": [200]}
+    )
+    x, y, t, effect = _uplift_world(n=5000)
+    scores = models.cross_fit(x, y, t, n_folds=3)
+    for s in scores.values():
+        assert np.isfinite(s).all()
+    assert scores["t_learner"][effect > 0].mean() - scores["t_learner"][effect == 0].mean() > 0.1

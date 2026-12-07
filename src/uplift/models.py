@@ -86,3 +86,19 @@ def purchase_probability(x, y, x_score, seed: int = SEED) -> tuple[np.ndarray, d
     """The usual 'propensity to buy' model: purchase on features, arms pooled, SMS ignored."""
     model, params = tuned_classifier(x, y, seed)
     return model.predict_proba(x_score)[:, 1], params
+
+
+def cross_fit(x, y, t, n_folds: int = 5, seed: int = SEED) -> dict[str, np.ndarray]:
+    """Out-of-fold scores for every client (D43): folds stratified by treatment x purchase;
+    each fold is scored by models trained, with the same tuning, on the other folds."""
+    y, t = np.asarray(y), np.asarray(t)
+    names = ["t_learner", "class_transformation", "causal_forest", "purchase_probability"]
+    out = {name: np.empty(len(y)) for name in names}
+    folds = StratifiedKFold(n_folds, shuffle=True, random_state=seed).split(x, 2 * t + y)
+    for train, held in folds:
+        xtr, ytr, ttr, xho = x[train], y[train], t[train], x[held]
+        out["t_learner"][held] = t_learner(xtr, ytr, ttr, xho, seed)[0]
+        out["class_transformation"][held] = class_transformation(xtr, ytr, ttr, xho, seed)[0]
+        out["causal_forest"][held] = causal_forest(xtr, ytr, ttr, xho, seed)[0]
+        out["purchase_probability"][held] = purchase_probability(xtr, ytr, xho, seed)[0]
+    return out

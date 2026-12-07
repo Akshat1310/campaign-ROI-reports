@@ -42,21 +42,43 @@ def _cumulative(y, t, v, order):
         "y0": np.cumsum(y * (1 - t)),
         "vy1": np.cumsum(v * y * t),
         "vy0": np.cumsum(v * y * (1 - t)),
+        "v1": np.cumsum(v * t),
+        "v0": np.cumsum(v * (1 - t)),
+        "vv": np.cumsum(v * v),
+        "vvy": np.cumsum(v * v * y),
     }
 
 
 def gain_by_depth(
-    y, t, v, score, depths: np.ndarray = DEPTHS, list_size: int = LIST_SIZE
+    y,
+    t,
+    v,
+    score,
+    depths: np.ndarray = DEPTHS,
+    list_size: int = LIST_SIZE,
+    adjust: bool = False,
 ) -> pd.DataFrame:
     """For each depth: clients targeted on a list of `list_size`, effect on purchase rate,
     and incremental buyers and incremental revenue-equivalent (roubles) on that list.
-    Depth 0 is 'send nothing'."""
+    Depth 0 is 'send nothing'.
+
+    adjust=True applies CUPED to the revenue-equivalent outcome v*y with covariate v (D43):
+    within the top m clients, difference - theta * (difference in mean v), with
+    theta = cov(v, v*y) / var(v) pooled over both arms. v is pre-period, so this removes
+    noise without biasing the randomized comparison."""
     c = _cumulative(y, t, v, ranking(score))
     n = len(c["n1"])
     m = np.maximum(np.round(depths * n).astype(int), 1) - 1
     with np.errstate(invalid="ignore", divide="ignore"):
         effect = c["y1"][m] / c["n1"][m] - c["y0"][m] / c["n0"][m]
         rev_effect = c["vy1"][m] / c["n1"][m] - c["vy0"][m] / c["n0"][m]
+        if adjust:
+            k = c["n1"][m] + c["n0"][m]
+            sx, sy = c["v1"][m] + c["v0"][m], c["vy1"][m] + c["vy0"][m]
+            cov = c["vvy"][m] - sx * sy / k
+            var = c["vv"][m] - sx * sx / k
+            theta = np.where(var > 0, cov / var, 0.0)
+            rev_effect = rev_effect - theta * (c["v1"][m] / c["n1"][m] - c["v0"][m] / c["n0"][m])
     targeted = depths * list_size
     effect = np.where(depths == 0, 0.0, np.nan_to_num(effect))
     rev_effect = np.where(depths == 0, 0.0, np.nan_to_num(rev_effect))
@@ -188,6 +210,7 @@ def bootstrap(
     seed: int = SEED,
     margin: float = GROSS_MARGIN,
     cost: float = SMS_COST,
+    adjust: bool = False,
 ) -> Bootstrap:
     """Resample the test split within arm; every score is evaluated on the same resamples,
     so differences between scores (and between depths of one score) are paired."""
@@ -199,7 +222,9 @@ def bootstrap(
         idx = _within_arm(t, rng)
         for name, s in scores.items():
             q[name][b] = qini(y[idx], t[idx], s[idx])
-            p[name][b] = profit(gain_by_depth(y[idx], t[idx], v[idx], s[idx]), margin, cost)
+            p[name][b] = profit(
+                gain_by_depth(y[idx], t[idx], v[idx], s[idx], adjust=adjust), margin, cost
+            )
     return Bootstrap(pd.DataFrame(q), p)
 
 
@@ -216,3 +241,9 @@ def recommended_depth(
     lo, hi = np.percentile(diff, [2.5, 97.5], axis=0)
     ok = np.flatnonzero((lo <= 0) & (hi >= 0))
     return float(gain["depth"].iloc[ok[0]]) if len(ok) else float(gain["depth"].iloc[best])
+
+
+def paired_interval(diff: np.ndarray) -> tuple[float, float]:
+    """95% percentile interval of a paired bootstrap difference."""
+    lo, hi = np.percentile(diff, [2.5, 97.5])
+    return float(lo), float(hi)

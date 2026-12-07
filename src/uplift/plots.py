@@ -365,3 +365,183 @@ def replication_plot(
         )
     fig.tight_layout(rect=(0, 0, 1, 1 - 0.95 / h))
     return _save(fig, path)
+
+
+# Fixed order and identity for the Phase 5 targeting scores. Each score gets a distinct
+# hue and marker, so identity never rests on colour alone.
+SCORE_STYLE = {
+    "t_learner": ("T-learner", "#257de0", "o"),
+    "class_transformation": ("Class transformation", "#00b894", "s"),
+    "causal_forest": ("Causal forest", "#8e5bd9", "D"),
+    "purchase_probability": ("Purchase probability", "#f47230", "^"),
+    "spend_90d": ("90-day spend", "#c2410c", "v"),
+    "random": ("Random", REFERENCE, None),
+}
+
+
+def segment_plot(
+    effects: pd.DataFrame,
+    overall: float,
+    path: Path,
+    title: str,
+    subtitle: str | None = None,
+    family_labels: dict[str, str] | None = None,
+) -> Path:
+    """Segment effects with 95% CIs, grouped by family, with the overall effect marked."""
+    family_labels = family_labels or {}
+    rows, labels, heads = [], [], []
+    for family, g in effects.groupby("family", sort=False):
+        heads.append(len(rows))
+        rows.append(None)
+        labels.append(family_labels.get(family, family))
+        for _, r in g.iterrows():
+            rows.append(r)
+            labels.append(f"   {r['level']}")
+    n = len(rows)
+    fig, ax = plt.subplots(figsize=(7.5, 0.22 * n + 1.4))
+    ax.axvline(0, color=REFERENCE, linewidth=1)
+    ax.axvline(100 * overall, color=SERIES, linewidth=1, linestyle=(0, (4, 3)))
+    ax.text(100 * overall, -1.2, f" overall {100 * overall:+.2f}", color=SERIES, fontsize=8)
+    for i, r in enumerate(rows):
+        if r is None:
+            continue
+        y = n - 1 - i
+        ax.plot([100 * r["ci_low"], 100 * r["ci_high"]], [y, y], color=SERIES, linewidth=1.8)
+        ax.scatter(100 * r["effect"], y, s=30, color=SERIES, zorder=3, edgecolor="white")
+    ax.set_yticks([n - 1 - i for i in range(n)], labels, fontsize=8)
+    for i in heads:
+        ax.get_yticklabels()[i].set_fontweight("bold")
+        ax.get_yticklabels()[i].set_color(TEXT)
+    ax.tick_params(axis="y", length=0)
+    ax.set_ylim(-1.6, n - 0.4)
+    ax.set_xlabel("Effect of the SMS on purchase rate (pp), 95% interval")
+    _title(ax, title, subtitle)
+    return _save(fig, path)
+
+
+def gain_plot(
+    gain: pd.DataFrame,
+    path: Path,
+    title: str,
+    subtitle: str | None = None,
+    column: str = "incremental_buyers",
+    ylabel: str = "Incremental buyers on a 200,039-client list",
+    band: str | None = None,
+    scores: Sequence[str] | None = None,
+) -> Path:
+    """One line per targeting score against depth; optional 95% band for one score
+    (columns `{column}_low` / `{column}_high` or profit_low / profit_high)."""
+    scores = scores or [s for s in SCORE_STYLE if s in set(gain["score"])]
+    fig, ax = plt.subplots(figsize=(7.5, 4.2))
+    ax.axhline(0, color=REFERENCE, linewidth=1)
+    for s in scores:
+        label, color, marker = SCORE_STYLE[s]
+        g = gain[gain["score"] == s]
+        x, y = 100 * g["depth"], g[column]
+        if s == band:
+            ax.fill_between(x, g["profit_low"], g["profit_high"], color=color, alpha=0.15, lw=0)
+        style = (0, (4, 3)) if s == "random" else "-"
+        ax.plot(
+            x,
+            y,
+            color=color,
+            linewidth=1.8,
+            linestyle=style,
+            label=label,
+            marker=marker,
+            markevery=10,
+            markersize=5,
+            markeredgecolor="white",
+        )
+    ax.set_xlabel("Share of the list targeted, highest score first (%)")
+    ax.set_ylabel(ylabel)
+    ax.grid(axis="y", color=GRID)
+    ax.legend(frameon=False, fontsize=8, loc="best")
+    _title(ax, title, subtitle)
+    return _save(fig, path)
+
+
+def decile_plot(
+    deciles: pd.DataFrame,
+    overall: float,
+    break_even: float | None,
+    path: Path,
+    title: str,
+    subtitle: str | None = None,
+) -> Path:
+    """Observed effect by score decile with 95% CIs; overall effect and break-even marked."""
+    fig, ax = plt.subplots(figsize=(7.5, 3.8))
+    x = deciles["decile"]
+    ax.bar(x, 100 * deciles["effect"], color=SERIES, width=0.65)
+    ax.errorbar(
+        x,
+        100 * deciles["effect"],
+        yerr=[
+            100 * (deciles["effect"] - deciles["ci_low"]),
+            100 * (deciles["ci_high"] - deciles["effect"]),
+        ],
+        fmt="none",
+        ecolor=TEXT,
+        elinewidth=1,
+        capsize=3,
+    )
+    ax.axhline(0, color=REFERENCE, linewidth=1)
+    ax.axhline(100 * overall, color=TEXT_SECONDARY, linewidth=1, linestyle=(0, (4, 3)))
+    ax.text(
+        10.45,
+        100 * overall,
+        f"overall {100 * overall:+.2f}",
+        va="center",
+        fontsize=8,
+        color=TEXT_SECONDARY,
+    )
+    if break_even is not None:
+        ax.axhline(100 * break_even, color="#c2410c", linewidth=1, linestyle=(0, (1, 2)))
+        ax.text(
+            10.45,
+            100 * break_even,
+            f"break-even {100 * break_even:.2f}",
+            va="center",
+            fontsize=8,
+            color="#c2410c",
+        )
+    ax.set_xticks(x, [str(d) for d in x])
+    ax.set_xlabel("Decile of predicted uplift (1 = highest), test split")
+    ax.set_ylabel("Effect on purchase rate (pp)")
+    ax.grid(axis="x", visible=False)
+    ax.grid(axis="y", color=GRID)
+    _title(ax, title, subtitle)
+    return _save(fig, path)
+
+
+def sensitivity_plot(
+    grid: pd.DataFrame,
+    path: Path,
+    title: str,
+    subtitle: str | None = None,
+) -> Path:
+    """Optimal targeting depth for each margin x SMS cost, annotated with the profit."""
+    depth = grid.pivot_table(index="margin", columns="sms_cost", values="optimal_depth")
+    prof = grid.pivot_table(index="margin", columns="sms_cost", values="max_profit")
+    fig, ax = plt.subplots(figsize=(7.5, 3.6))
+    im = ax.imshow(100 * depth.to_numpy(), cmap="Blues", vmin=0, vmax=100, aspect="auto")
+    for i in range(depth.shape[0]):
+        for j in range(depth.shape[1]):
+            d = 100 * depth.iat[i, j]
+            ax.text(
+                j,
+                i,
+                f"{d:.0f}%\n{prof.iat[i, j] / 1000:,.0f}k ₽",
+                ha="center",
+                va="center",
+                fontsize=7,
+                color="white" if d > 55 else TEXT,
+            )
+    ax.set_xticks(range(depth.shape[1]), [f"{c:g} ₽" for c in depth.columns])
+    ax.set_yticks(range(depth.shape[0]), [f"{100 * m:.1f}%" for m in depth.index])
+    ax.set_xlabel("SMS cost per message")
+    ax.set_ylabel("Gross margin")
+    ax.grid(False)
+    fig.colorbar(im, ax=ax, label="Optimal depth (% of list)", shrink=0.85)
+    _title(ax, title, subtitle)
+    return _save(fig, path)
