@@ -1,0 +1,249 @@
+// Power BI measures for the campaign measurement report.
+// Tables are the report.v_pbi_* views (see model_spec.md); the names below are the table
+// names after renaming in Power Query. Units: effects in percentage points (pp), money in roubles.
+
+// ============================================================================ parameters
+// What-if parameters are whole numbers so the base case is exact:
+//   'Gross Margin'[Margin per mille] = GENERATESERIES(100, 400, 1), default 246  -> 24.6%
+//   'SMS Cost'[Cost kopecks]         = GENERATESERIES(50, 800, 10), default 300  -> 3.00 RUB
+//   'Evaluated Depth'[Depth pct]     = GENERATESERIES(0, 100, 1),   default 70   -> 70%
+
+Margin = SELECTEDVALUE ( 'Gross Margin'[Margin per mille], 246 ) / 1000
+
+SMS Cost = SELECTEDVALUE ( 'SMS Cost'[Cost kopecks], 300 ) / 100
+
+Evaluated Depth Pct = SELECTEDVALUE ( 'Evaluated Depth'[Depth pct], 70 )
+
+List Size = MAX ( 'Model Constants'[list_size_estimated] )
+
+Mean Receipt Value = MAX ( 'Model Constants'[mean_receipt_value] )
+
+// ============================================================================ page 1: readout
+SMS Effect (pp) = MAX ( 'Readout'[ate_pp] )
+
+SMS Effect CI Low (pp) = MAX ( 'Readout'[ci_low_pp] )
+
+SMS Effect CI High (pp) = MAX ( 'Readout'[ci_high_pp] )
+
+Purchase Rate SMS (%) = MAX ( 'Readout'[rate_sms_pct] )
+
+Purchase Rate Control (%) = MAX ( 'Readout'[rate_control_pct] )
+
+SMS Effect Label =
+FORMAT ( [SMS Effect (pp)], "+0.00" ) & " pp (95% CI "
+    & FORMAT ( [SMS Effect CI Low (pp)], "0.00" ) & " to "
+    & FORMAT ( [SMS Effect CI High (pp)], "0.00" ) & ")"
+
+SRM p-value = MAX ( 'Readout'[srm_p_value] )
+
+Max Abs SMD = MAXX ( 'Balance', ABS ( 'Balance'[smd] ) )
+
+Randomization Check =
+IF (
+    [Max Abs SMD] < 0.1 && [SRM p-value] >= 0.001,
+    "Pass: max |SMD| " & FORMAT ( [Max Abs SMD], "0.0000" ) & ", SRM p = "
+        & FORMAT ( [SRM p-value], "0.00" ),
+    "FAIL: do not read the effect"
+)
+
+// ============================================================================ page 2: benchmark
+// One row of 'Benchmark Scores' per experiment x scenario x method x truth scored against.
+Bias (pp) =
+IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[bias] ) )
+
+Bias CI Low (pp) =
+IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[bias_ci_low] ) )
+
+Bias CI High (pp) =
+IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[bias_ci_high] ) )
+
+RMSE (pp) =
+IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[rmse] ) )
+
+Coverage (%) =
+IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[coverage] ) )
+
+Verdict =
+IF (
+    HASONEVALUE ( 'Benchmark Scores'[method] ),
+    IF ( MAX ( 'Benchmark Scores'[acceptable] ), "Acceptable", "Not acceptable" )
+)
+
+Acceptable Cells =
+CALCULATE ( COUNTROWS ( 'Benchmark Scores' ), 'Benchmark Scores'[acceptable] = TRUE () )
+
+Scored Cells = COUNTROWS ( 'Benchmark Scores' )
+
+Attribution Inflation (x) =
+CALCULATE (
+    MAX ( 'Attribution'[value] ),
+    'Attribution'[measure_type] = "inflation factor"
+)
+
+// ============================================================================ page 3: targeting
+// Profit by depth, as in the Excel model (docs/decisions.md D41, D43, D44):
+//   clients sent = depth x list size
+//   profit       = margin x (revenue effect x clients sent) - SMS cost x clients sent
+//   interval     = margin x (revenue percentile x list size) - SMS cost x clients sent
+// Every measure needs one ranking in context (slicer on 'Rankings').
+
+Clients Sent =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX ( 'Profit Curve', 'Profit Curve'[depth] * [List Size] )
+)
+
+Incremental Buyers =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX ( 'Profit Curve', 'Profit Curve'[effect] * ( 'Profit Curve'[depth] * [List Size] ) )
+)
+
+Profit =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX (
+        'Profit Curve',
+        VAR sent = 'Profit Curve'[depth] * [List Size]
+        RETURN [Margin] * ( 'Profit Curve'[revenue_effect] * sent ) - [SMS Cost] * sent
+    )
+)
+
+Profit Low =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX (
+        'Profit Curve',
+        [Margin] * ( 'Profit Curve'[rev_low] * [List Size] )
+            - [SMS Cost] * ( 'Profit Curve'[depth] * [List Size] )
+    )
+)
+
+Profit High =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX (
+        'Profit Curve',
+        [Margin] * ( 'Profit Curve'[rev_high] * [List Size] )
+            - [SMS Cost] * ( 'Profit Curve'[depth] * [List Size] )
+    )
+)
+
+Profit Send To Everyone =
+CALCULATE ( [Profit], REMOVEFILTERS ( 'Profit Curve' ), 'Profit Curve'[depth_pct] = 100 )
+
+Gain vs Send To Everyone = [Profit] - [Profit Send To Everyone]
+
+Gain vs Send To Everyone Low =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX (
+        'Profit Curve',
+        [Margin] * ( 'Profit Curve'[rev_vs_all_low] * [List Size] )
+            - [SMS Cost] * ( 'Profit Curve'[depth] * [List Size] - [List Size] )
+    )
+)
+
+Gain vs Send To Everyone High =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX (
+        'Profit Curve',
+        [Margin] * ( 'Profit Curve'[rev_vs_all_high] * [List Size] )
+            - [SMS Cost] * ( 'Profit Curve'[depth] * [List Size] - [List Size] )
+    )
+)
+
+// Paired with the 90-day spend list at the same depth; SMS costs cancel.
+Gain vs Spend List Low =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX ( 'Profit Curve', [Margin] * ( 'Profit Curve'[rev_vs_spend_low] * [List Size] ) )
+)
+
+Gain vs Spend List High =
+IF (
+    HASONEVALUE ( 'Rankings'[score] ),
+    SUMX ( 'Profit Curve', [Margin] * ( 'Profit Curve'[rev_vs_spend_high] * [List Size] ) )
+)
+
+// Argmax over the 101 depths (first depth if tied, as in Python and Excel). A point
+// estimate: the curve is noisy, so judge depths by their paired gains.
+Best Depth =
+VAR curve =
+    ADDCOLUMNS (
+        CALCULATETABLE ( VALUES ( 'Profit Curve'[depth_pct] ), REMOVEFILTERS ( 'Profit Curve' ) ),
+        "@profit", [Profit]
+    )
+VAR best = MAXX ( curve, [@profit] )
+RETURN
+    IF (
+        HASONEVALUE ( 'Rankings'[score] ),
+        MINX ( FILTER ( curve, [@profit] = best ), 'Profit Curve'[depth_pct] ) / 100
+    )
+
+Profit at Best Depth =
+VAR curve =
+    ADDCOLUMNS (
+        CALCULATETABLE ( VALUES ( 'Profit Curve'[depth_pct] ), REMOVEFILTERS ( 'Profit Curve' ) ),
+        "@profit", [Profit]
+    )
+RETURN
+    IF ( HASONEVALUE ( 'Rankings'[score] ), MAXX ( curve, [@profit] ) )
+
+Profit at Evaluated Depth =
+VAR d = [Evaluated Depth Pct]
+RETURN
+    CALCULATE ( [Profit], REMOVEFILTERS ( 'Profit Curve' ), 'Profit Curve'[depth_pct] = d )
+
+Profit at Evaluated Depth Low =
+VAR d = [Evaluated Depth Pct]
+RETURN
+    CALCULATE ( [Profit Low], REMOVEFILTERS ( 'Profit Curve' ), 'Profit Curve'[depth_pct] = d )
+
+Profit at Evaluated Depth High =
+VAR d = [Evaluated Depth Pct]
+RETURN
+    CALCULATE ( [Profit High], REMOVEFILTERS ( 'Profit Curve' ), 'Profit Curve'[depth_pct] = d )
+
+Gain vs Everyone at Evaluated Depth =
+VAR d = [Evaluated Depth Pct]
+RETURN
+    CALCULATE (
+        [Gain vs Send To Everyone],
+        REMOVEFILTERS ( 'Profit Curve' ),
+        'Profit Curve'[depth_pct] = d
+    )
+
+Gain vs Everyone at Evaluated Depth Low =
+VAR d = [Evaluated Depth Pct]
+RETURN
+    CALCULATE (
+        [Gain vs Send To Everyone Low],
+        REMOVEFILTERS ( 'Profit Curve' ),
+        'Profit Curve'[depth_pct] = d
+    )
+
+Gain vs Everyone at Evaluated Depth High =
+VAR d = [Evaluated Depth Pct]
+RETURN
+    CALCULATE (
+        [Gain vs Send To Everyone High],
+        REMOVEFILTERS ( 'Profit Curve' ),
+        'Profit Curve'[depth_pct] = d
+    )
+
+// Closed forms.
+Break-even Uplift = DIVIDE ( [SMS Cost], [Margin] * [Mean Receipt Value] )
+
+Break-even SMS Cost Send To Everyone =
+[Margin]
+    * CALCULATE (
+        MAX ( 'Profit Curve'[revenue_effect] ),
+        REMOVEFILTERS ( 'Profit Curve' ),
+        'Profit Curve'[depth_pct] = 100
+    )
+
+Assumptions Label =
+"Margin " & FORMAT ( [Margin], "0.0%" ) & " | SMS " & FORMAT ( [SMS Cost], "0.00" )
+    & " RUB | list of " & FORMAT ( [List Size], "#,0" ) & " clients"
