@@ -204,3 +204,47 @@ Each item is reported as holds / does not hold for each campaign. Separately, th
 **Problem found in the first Hillstrom run:** in Scenario A the comparison group is every customer below the spend cut-off, so the four top spend-band dummies are 0 for all of them. D20's regression adjustment already dropped columns constant in the comparison group, but tested this with the floating-point standard deviation, which for a constant standardized column can be ~1e-17 rather than exactly 0. The columns were kept, the design was singular, and the estimates exploded (mean bias 3.8 × 10¹² pp in both campaigns).
 **Decision:** the test is now max − min > 0, which is exact. This is the behaviour D20 already intended (and what R's `lm` does by aliasing such columns); the estimator is unchanged. A unit test fails on the old code and passes on the new.
 **Effect:** Hillstrom Scenario A regression bias is now +3.2 pp (Mens) and +3.3 pp (Womens), still failing. Every other cell of the Hillstrom bias and coverage tables is the same as in the first run (compared on the scored tables; the first run's draw files were overwritten). The X5 benchmark was re-run in full with the fix (`python -m uplift benchmark`, 22 min) and all seven X5 result files are identical to the pre-fix files, value for value (31,000 draws, truths, paired draws, attribution and holdout), so no X5 figure changes.
+
+## Heterogeneity, uplift models and profit (Phase 5) — pre-registered 2026-12-08, before any segment, model or profit result was computed on the experiment's outcomes
+
+The questions: who responds to the SMS, and is anyone put off (Q7); how many customers deep should the retailer go to maximise profit, and how sensitive is that depth to SMS cost and margin (Q8). Known before this section was written: the overall effect (+3.32 pp, Phase 3) and the effect in the top 30% by 90-day spend (+1.07 pp) and within ±5 points of that cut-off (Phase 4). No other subgroup effect has been computed. Segment sizes below come from the features alone.
+
+### D37. Pre-registered segments (Q7)
+**Decision:** seven segment families, each a partition of the 200,039 labelled clients, defined in SQL on pre-period features (`mart.v_experiment_segments`):
+1. **90-day spend quintile** (ranked, no ties at the cut-offs for a continuous amount). *Not blind:* Phase 4 showed the top 30% responds less; the family is kept because the profit question needs the full gradient, and its result is labelled as a confirmation, not a discovery.
+2. **90-day receipt count band:** ≤ 5, 6–10, 11–15, 16–24, ≥ 25 (the quintile cut-offs of an integer count; bands rather than NTILE so clients with the same count are never split).
+3. **Average receipt value quintile.**
+4. **Age band:** 14–24, 25–34, 35–44, 45–54, 55–64, 65+, unknown (883 clients; reported, with a wide interval).
+5. **Gender:** F, M, U.
+6. **Card tenure tertile:** days since card issue < 369, 369–583, > 583.
+7. **Redeemed points before the reference date:** yes (80%) / no.
+**Tests:**
+- **Primary, per family:** a Wald χ² test that the effect is equal across the family's levels (difference in purchase rates per level, unpooled variances). Holm correction across the 7 families, α = 0.05.
+- **Secondary, per segment:** effect with 95% Wald CI and a Holm-adjusted p-value for H0: effect = 0, across all 34 segments together. A segment is called **put off** only if its effect is negative with Holm-adjusted p < 0.05; a negative point estimate alone is reported as such, not as harm.
+**Reason:** the families are the variables a CRM team can target on and that marketing commonly assumes drive response (value, frequency, basket, demographics, loyalty engagement). Testing heterogeneity per family first asks the decision-relevant question ("does targeting on this variable matter?") with only 7 tests; Holm controls the family-wise error without assuming independence.
+**Rejected:** searching for the best-responding subgroup (that is what the uplift models do, on a held-out split, D39–D40); finer cuts (deciles would give 70+ segments with intervals too wide to act on).
+
+### D38. Train/test split (resolves D10)
+**Decision:** a `split` column in `mart.fact_experiment`: 70% `train`, 30% `test`, stratified exactly by treatment × target: inside each of the four strata, clients are ordered by MD5('20191201' || `client_id`) and the first 30% (rounded down) go to `test`. Reproducible in SQL, with no random-number state. All model fitting and tuning use `train`; `test` is used once, for the final evaluation (D40) and the profit curve (D41).
+**Reason:** about 60,000 test clients give a Qini and profit curve with usable precision for a ~3 pp effect; one untouched test set is the simplest guarantee that the evaluation is not tuned to.
+
+### D39. Models and baselines
+**Decision:** features = the D19 covariate matrix (29 columns; unstandardized is fine for trees). Base learner = scikit-learn `HistGradientBoostingClassifier`, hyperparameters chosen by 5-fold cross-validated log loss on `train` for each model's own target, over learning rate {0.05, 0.1} × max leaf nodes {15, 31} × min samples per leaf {200, 1,000}, with early stopping.
+- **Uplift models:** (1) **T-learner** (one classifier per arm; uplift = difference in predicted purchase probability); (2) **class transformation** (Z = 1 if treated and bought or control and did not buy; uplift = 2·P(Z = 1) − 1; valid because the arms are 50/50, SRM p = 0.86); (3) **causal forest** (econml `CausalForestDML`: honest generalized random forest on the residualized outcome, 1,000 trees; outcome nuisance = `HistGradientBoostingRegressor` with early stopping; treatment nuisance = the constant 50/50 assignment probability, since assignment is randomized; 5-fold cross-fitting; `min_samples_leaf` and `max_features` chosen by econml's built-in out-of-sample R-loss `tune` on `train`).
+- **Baselines (what marketing does without uplift):** rank by **predicted purchase probability** (one classifier on purchase, arms pooled, treatment ignored), by **90-day spend**, and **random**.
+**Reason:** the T-learner and class transformation are the two standard meta-learner families; the causal forest is the most widely used tree method built for treatment effects (it splits on effect heterogeneity, not on purchase), which the replicated public X5 work mostly lacks. scikit-uplift 0.6 has no uplift tree and causalml does not build on this machine. **Rejected:** an S-learner (treatment as one feature of a single booster; trees often ignore a weak treatment feature and shrink uplift to zero). Third model, segment families and SMS cost base approved by the project owner, 2026-12-08.
+
+### D40. Evaluation (on `test` only)
+**Decision:** for every model and baseline: Qini curve and Qini coefficient (area between the model's curve and random targeting, scikit-uplift's `qini_auc_score`); uplift at 10, 20, 30 and 50% depth; observed effect by decile of the score with 95% Wald CIs (this table feeds the Excel model). Uncertainty: 1,000 bootstrap resamples of `test` within arm; each model's Qini is compared with the spend baseline's by a paired bootstrap difference. **Put off, from the models:** the observed effect in the bottom score decile with its CI.
+**Model choice for targeting:** the model with the highest Qini coefficient on `test`; if its paired interval against the best other model contains 0, the simpler model is preferred (T-learner over class transformation over the third model).
+
+### D41. Profit curve (Q8)
+**Decision:** clients in `test` are ranked by a score; for depth k (1% steps), with n_k targeted out of a list scaled to N = 200,039:
+- **incremental revenue-equivalent(k)** = (mean of v·y in the SMS arm − mean of v·y in the control arm) among the top k, × n_k, where y = purchase and v = the client's pre-period average receipt value (the D24 convention: an incremental purchase is worth one of that client's average receipts);
+- **profit(k)** = gross margin × incremental revenue-equivalent(k) − SMS cost × n_k.
+**Assumptions:** gross margin **24.6%** (X5 Retail Group full-year 2019, IAS 17), varied 15–35%; SMS cost **3 ₽** per message, varied 1–7 ₽ (no dated 2019 price was found; current Russian bulk prices are about 1.5–6.5 ₽). The mean average receipt value of the labelled clients is 496 ₽, so the base-case margin per incremental purchase is ≈ 122 ₽ and the **break-even uplift** = SMS cost / (margin × value) ≈ 2.5 pp.
+**Outputs:** profit by depth for every model and baseline; the optimal depth and its profit with a bootstrap distribution of the optimum (the argmax of a noisy curve is biased upward, so the depth is reported as an interval, and the **recommended depth** is the shallowest depth k whose paired bootstrap 95% interval of profit(k) − profit(k̂), k̂ = the full-`test` argmax, contains 0: the same profit within noise for fewer messages); a margin × SMS-cost grid of optimal depth and profit, which the Excel model reproduces exactly (D42).
+**Limitation stated with results:** the outcome is a purchase, not incremental revenue; valuing it at one average receipt is an assumption, and the margin and SMS cost are external.
+
+### D42. Excel reconciliation
+**Decision:** the uplift-by-decile and profit-by-depth tables are exported once from Python; the Excel model recomputes profit, optimal depth and break-even uplift with formulas, and a test asserts that Excel's values equal Python's to the rouble.
