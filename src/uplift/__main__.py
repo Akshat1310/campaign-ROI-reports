@@ -17,6 +17,9 @@ STEPS = [
     "benchmark",
     "hillstrom",
     "targeting",
+    "export-curves",
+    "excel",
+    "publish",
 ]
 
 
@@ -82,6 +85,24 @@ def targeting() -> int:
     return _run()
 
 
+def export_curves() -> int:
+    from uplift.phase6 import export
+
+    return export()
+
+
+def excel() -> int:
+    from uplift.workbook import main as _run
+
+    return _run()
+
+
+def publish() -> int:
+    from uplift.publish import main as _run
+
+    return _run()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="uplift")
     parser.add_argument("step", choices=STEPS)
@@ -96,6 +117,9 @@ def main(argv: list[str] | None = None) -> int:
         "benchmark": benchmark,
         "hillstrom": hillstrom,
         "targeting": targeting,
+        "export-curves": export_curves,
+        "excel": excel,
+        "publish": publish,
     }
     return step[args.step]()
 
