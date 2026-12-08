@@ -129,8 +129,15 @@ IF (
     )
 )
 
+// REMOVEFILTERS ( 'Profit Curve' ) also clears the related Rankings columns (the expanded
+// table), so the fixed-depth measures put the selected ranking back with VALUES.
 Profit Send To Everyone =
-CALCULATE ( [Profit], REMOVEFILTERS ( 'Profit Curve' ), 'Profit Curve'[depth_pct] = 100 )
+CALCULATE (
+    [Profit],
+    REMOVEFILTERS ( 'Profit Curve' ),
+    VALUES ( 'Rankings'[score] ),
+    'Profit Curve'[depth_pct] = 100
+)
 
 Gain vs Send To Everyone = [Profit] - [Profit Send To Everyone]
 
@@ -194,17 +201,32 @@ RETURN
 Profit at Evaluated Depth =
 VAR d = [Evaluated Depth Pct]
 RETURN
-    CALCULATE ( [Profit], REMOVEFILTERS ( 'Profit Curve' ), 'Profit Curve'[depth_pct] = d )
+    CALCULATE (
+        [Profit],
+        REMOVEFILTERS ( 'Profit Curve' ),
+        VALUES ( 'Rankings'[score] ),
+        'Profit Curve'[depth_pct] = d
+    )
 
 Profit at Evaluated Depth Low =
 VAR d = [Evaluated Depth Pct]
 RETURN
-    CALCULATE ( [Profit Low], REMOVEFILTERS ( 'Profit Curve' ), 'Profit Curve'[depth_pct] = d )
+    CALCULATE (
+        [Profit Low],
+        REMOVEFILTERS ( 'Profit Curve' ),
+        VALUES ( 'Rankings'[score] ),
+        'Profit Curve'[depth_pct] = d
+    )
 
 Profit at Evaluated Depth High =
 VAR d = [Evaluated Depth Pct]
 RETURN
-    CALCULATE ( [Profit High], REMOVEFILTERS ( 'Profit Curve' ), 'Profit Curve'[depth_pct] = d )
+    CALCULATE (
+        [Profit High],
+        REMOVEFILTERS ( 'Profit Curve' ),
+        VALUES ( 'Rankings'[score] ),
+        'Profit Curve'[depth_pct] = d
+    )
 
 Gain vs Everyone at Evaluated Depth =
 VAR d = [Evaluated Depth Pct]
@@ -212,6 +234,7 @@ RETURN
     CALCULATE (
         [Gain vs Send To Everyone],
         REMOVEFILTERS ( 'Profit Curve' ),
+        VALUES ( 'Rankings'[score] ),
         'Profit Curve'[depth_pct] = d
     )
 
@@ -221,6 +244,7 @@ RETURN
     CALCULATE (
         [Gain vs Send To Everyone Low],
         REMOVEFILTERS ( 'Profit Curve' ),
+        VALUES ( 'Rankings'[score] ),
         'Profit Curve'[depth_pct] = d
     )
 
@@ -230,6 +254,7 @@ RETURN
     CALCULATE (
         [Gain vs Send To Everyone High],
         REMOVEFILTERS ( 'Profit Curve' ),
+        VALUES ( 'Rankings'[score] ),
         'Profit Curve'[depth_pct] = d
     )
 
@@ -241,6 +266,7 @@ Break-even SMS Cost Send To Everyone =
     * CALCULATE (
         MAX ( 'Profit Curve'[revenue_effect] ),
         REMOVEFILTERS ( 'Profit Curve' ),
+        VALUES ( 'Rankings'[score] ),
         'Profit Curve'[depth_pct] = 100
     )
 
