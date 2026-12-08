@@ -41,7 +41,7 @@ SHARED = {"age_band", "gender"}
 
 
 def load() -> pd.DataFrame:
-    from uplift.db import get_engine
+    from uplift.db import read_sql
 
     sql = f"""
         SELECT c.*, {", ".join("s." + f for f in FAMILIES if f not in SHARED)}
@@ -49,7 +49,7 @@ def load() -> pd.DataFrame:
         INNER JOIN mart.v_experiment_segments AS s ON c.client_key = s.client_key
         ORDER BY c.client_key
     """
-    return pd.read_sql(sql, get_engine())
+    return read_sql(sql)
 
 
 def fit_scores(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:

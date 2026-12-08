@@ -119,6 +119,7 @@ def load(frames: dict[str, pd.DataFrame]) -> None:
                 copy.write(buf.getvalue())
             conn.commit()
         print(f"report.{name}: {len(frame):,} rows", flush=True)
+    engine.dispose()
 
 
 def create_views() -> None:
@@ -183,6 +184,7 @@ def verify(frames: dict[str, pd.DataFrame]) -> None:
     curve = pd.read_sql("SELECT * FROM report.v_pbi_profit_curve ORDER BY score, depth_pct", engine)
     ref = frames["profit_curves"].sort_values(["score", "depth_pct"])
     _check("profit curve revenue effect", curve["revenue_effect"], ref["revenue_effect"], 1e-9)
+    engine.dispose()
 
 
 def main() -> int:

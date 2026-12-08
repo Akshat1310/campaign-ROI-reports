@@ -158,14 +158,14 @@ def reconcile_with_phase5(curves: pd.DataFrame, prereg: pd.DataFrame) -> None:
 
 
 def load_clients() -> pd.DataFrame:
-    from uplift.db import get_engine
+    from uplift.db import read_sql
 
     sql = """
         SELECT client_key, split, treatment_flg, target, avg_receipt_value
         FROM mart.v_experiment_clients
         ORDER BY client_key
     """
-    return pd.read_sql(sql, get_engine())
+    return read_sql(sql)
 
 
 def export(n_boot: int = N_BOOT) -> int:

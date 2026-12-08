@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pandas as pd
 import psycopg
 from dotenv import load_dotenv
 from psycopg import sql
@@ -37,6 +38,15 @@ def get_engine(database: str | None = None) -> Engine:
         database=s["dbname"],
     )
     return create_engine(url)
+
+
+def read_sql(query: str) -> pd.DataFrame:
+    """Run a query into a DataFrame and close the engine's connections afterwards."""
+    engine = get_engine()
+    try:
+        return pd.read_sql(query, engine)
+    finally:
+        engine.dispose()
 
 
 def pg_connect(database: str | None = None, autocommit: bool = False) -> psycopg.Connection:

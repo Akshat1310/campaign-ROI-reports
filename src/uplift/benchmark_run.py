@@ -52,10 +52,10 @@ class Setup:
 
 
 def load_clients() -> pd.DataFrame:
-    from uplift.db import get_engine
+    from uplift.db import read_sql
 
     sql = "SELECT * FROM mart.v_experiment_clients ORDER BY client_key"
-    return pd.read_sql(sql, get_engine())
+    return read_sql(sql)
 
 
 def build_setups(df: pd.DataFrame) -> dict[str, Setup]:
