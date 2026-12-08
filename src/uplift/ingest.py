@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import urllib.request
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -70,6 +71,42 @@ def count_csv_rows(path: Path) -> int:
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rb") as fh:
         return sum(1 for _ in fh) - 1
+
+
+def download_file(url: str, path: Path, expected: str, chunk: int = 1 << 20) -> bool:
+    """Download url to path unless a file with the expected SHA-256 is already there.
+
+    Streams to a temporary file and renames it only after the hash matches, so an interrupted
+    or altered download never leaves a file that looks valid. Returns True if it downloaded.
+    """
+    if path.exists() and sha256_of(path) == expected:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".part")
+    digest = hashlib.sha256()
+    request = urllib.request.Request(url, headers={"User-Agent": "campaign-measurement-benchmark"})
+    with urllib.request.urlopen(request, timeout=60) as response, partial.open("wb") as out:
+        while block := response.read(chunk):
+            digest.update(block)
+            out.write(block)
+    if digest.hexdigest() != expected:
+        partial.unlink()
+        raise ValueError(f"{url}: SHA-256 {digest.hexdigest()} does not match {expected}")
+    partial.replace(path)
+    return True
+
+
+def download_all(raw_dir: Path = RAW_DIR) -> int:
+    """Fetch every X5 and Hillstrom file recorded in data/SNAPSHOT.md; skip verified files."""
+    jobs = [(f"{HF_BASE}/{name}", raw_dir / "x5" / name, sha) for name, sha in X5_FILES.items()]
+    for name, (url, sha) in HILLSTROM_FILES.items():
+        jobs.append((url, raw_dir / "hillstrom" / name, sha))
+    fetched = 0
+    for url, path, sha in jobs:
+        done = download_file(url, path, sha)
+        fetched += done
+        print(f"{'downloaded' if done else 'already verified'}: {path.relative_to(REPO_ROOT)}")
+    return fetched
 
 
 def verify_x5(x5_dir: Path = RAW_DIR / "x5") -> list[FileRecord]:

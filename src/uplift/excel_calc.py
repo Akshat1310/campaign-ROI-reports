@@ -14,6 +14,23 @@ from openpyxl import load_workbook
 ERRORS = ("#N/A", "#VALUE!", "#REF!", "#NAME?", "#DIV/0!", "#NUM!", "#NULL!", "#SPILL!", "#CALC!")
 
 
+def excel_available() -> bool:
+    """True if desktop Excel can be started through COM on this machine."""
+    script = (
+        "$x = New-Object -ComObject Excel.Application; $x.Quit(); "
+        "[void][Runtime.InteropServices.Marshal]::ReleaseComObject($x)"
+    )
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            timeout=120,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
 def recalculate(path: Path) -> None:
     target = str(Path(path).resolve()).replace("'", "''")
     script = f"""
