@@ -8,10 +8,12 @@ from uplift.ingest import REPO_ROOT
 CHECK_DIR = REPO_ROOT / "sql" / "04_checks"
 
 
-def run_checks() -> bool:
+def run_checks(pattern: str = "*.sql") -> bool:
+    """Run the check files matching `pattern`. A load step passes only its own layer's checks:
+    on a fresh database the later layers do not exist yet."""
     all_ok = True
     with pg_connect() as conn:
-        for path in sorted(CHECK_DIR.glob("*.sql")):
+        for path in sorted(CHECK_DIR.glob(pattern)):
             cur = conn.execute(path.read_text(encoding="utf-8"))
             cols = [d.name for d in cur.description]
             rows = cur.fetchall()

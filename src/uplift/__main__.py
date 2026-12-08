@@ -62,17 +62,19 @@ def snapshot() -> int:
 
 
 def load_raw() -> int:
+    from uplift.checks import run_checks
     from uplift.ingest import load_raw as _load
 
     _load()
-    return checks()
+    return 0 if run_checks("01_*.sql") else 1
 
 
 def load_hillstrom() -> int:
+    from uplift.checks import run_checks
     from uplift.ingest import load_hillstrom as _load
 
     _load()
-    return checks()
+    return 0 if run_checks("03_*.sql") else 1
 
 
 def build() -> int:
