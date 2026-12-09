@@ -1,10 +1,12 @@
 # How Wrong Are Campaign ROI Reports?
 
+[![CI](https://github.com/Akshat1310/campaign-ROI-reports/actions/workflows/ci.yml/badge.svg)](https://github.com/Akshat1310/campaign-ROI-reports/actions/workflows/ci.yml)
+
 **Benchmarking standard campaign-measurement methods against a real randomized retail experiment.**
 
 Most retail SMS campaigns go to chosen customers, with no random control group. Those customers would often have bought anyway, so the usual reports overstate what the campaign did, and normally nobody can check by how much. I used a real randomized SMS experiment from a grocery retailer (X5 RetailHero, 200,039 clients), where the true effect is known. I imposed realistic targeting rules on it and scored the methods analysts actually use against the experimental answer. Then I turned the results into a measurement standard and a profit-based targeting policy for a marketing team.
 
-<!-- Live decision app link goes here (Phase 8). -->
+<!-- Live decision app link goes here once deployed: **[Try the decision app](URL)**: change the margin, SMS cost, ranking and depth and see the profit and its interval. -->
 
 ## Headline findings
 
@@ -29,7 +31,7 @@ The full reasoning is in the [decision memo](docs/decision_memo.md).
 
 ## Limitations
 
-- **The outcome is "purchased or not",** over a window that was never published. Profit values each extra purchase at the client's average past receipt, with an assumed margin and SMS cost, all of which can be varied in the Excel model.
+- **The outcome is "purchased or not",** over a window that was never published. Profit values each extra purchase at the client's average past receipt, with an assumed margin and SMS cost, all of which can be varied in the Excel model and the decision app.
 - **The targeting rules are constructed by me.** They are realistic, but they are not the retailer's own.
 - **The uplift ranking used in the profit figures was chosen after seeing results.** The pre-registered model never beat sending to everyone with confidence. Both are reported.
 - **The data is 2019 Russian grocery data on active loyalty-card clients.** The methods transfer to other settings; the numbers may not.
@@ -58,7 +60,19 @@ Copy-Item .env.example .env   # then set PGPASSWORD in .env
 python -m uplift reproduce
 ```
 
-`reproduce` downloads the raw files and checks their SHA-256 hashes. It then loads PostgreSQL, builds the clean and mart layers (with reconciliation checks), and runs the experiment readout, benchmark, replication, uplift models and profit analysis. It ends by rebuilding the Excel model, loading the Power BI `report` schema and re-executing the notebooks. Run `python -m pytest` afterwards to check everything, including that the Excel model equals the Python results to 0.01 ₽. Each step can also be run on its own: `python -m uplift --help`.
+`reproduce` downloads the raw files and checks their SHA-256 hashes. It then loads PostgreSQL, builds the clean and mart layers (with reconciliation checks), and runs the experiment readout, benchmark, replication, uplift models and profit analysis. It ends by rebuilding the Excel model, loading the Power BI `report` schema, exporting the decision app's tables and re-executing the notebooks. Run `python -m pytest` afterwards to check everything, including that the Excel model and the app equal the Python results to 0.01 ₽. Each step can also be run on its own: `python -m uplift --help`.
+
+### Run only the decision app
+
+The app needs no database or raw data: its tables are committed in `app/data/`. After cloning and creating the venv as above:
+
+```powershell
+pip install -r app/requirements.txt
+```
+
+```powershell
+streamlit run app/streamlit_app.py
+```
 
 ## What is in the repository
 
@@ -74,11 +88,12 @@ python -m uplift reproduce
 | `notebooks/` | 01 data audit · 02 experiment readout · 03 benchmark · 03b Hillstrom replication · 04 heterogeneity · 05 targeting |
 | [`excel/campaign_roi_model.xlsx`](excel/campaign_roi_model.xlsx) | Live profit model: inputs, profit by depth with intervals, sensitivity grids ([guide](excel/build_guide.md)) |
 | `powerbi/` | Power BI report ([PDF](powerbi/campaign_measurement.pdf)), model spec and DAX measures; the report reads the PostgreSQL `report` schema |
-| `tests/` | Unit tests and the Excel-equals-Python reconciliation |
+| `app/` | Streamlit decision app: the three report pages with live margin, SMS cost, ranking and depth inputs; reads only the small exported tables in `app/data/` |
+| `tests/` | Unit tests and the reconciliation of Excel, the app and Python; run by [CI](.github/workflows/ci.yml) on every push |
 
 ### Power BI report
 
-Three pages for the marketing director, read from the PostgreSQL `report` schema; the base case matches the Excel model and Python to the rouble. [PDF of all three pages](powerbi/campaign_measurement.pdf).
+Three pages for the marketing director, read from the PostgreSQL `report` schema; the base case matches the Excel model, the decision app and Python to the rouble. [PDF of all three pages](powerbi/campaign_measurement.pdf).
 
 ![Page 1: the SMS raised purchases by 3.3 points, and the two groups were balanced](docs/img/powerbi_page1.png)
 
@@ -100,4 +115,4 @@ Sources and links: [`docs/prior_work.md`](docs/prior_work.md).
 
 X5 RetailHero uplift data, courtesy of X5 Retail Group via the RetailHero hackathon (2019); Hillstrom MineThatData e-mail data, courtesy of Kevin Hillstrom. Neither source states a licence. Both are used here for non-commercial educational purposes. Raw data is not included in this repository; `python -m uplift download` fetches it from the sources listed in [`data/SNAPSHOT.md`](data/SNAPSHOT.md).
 
-**Tools:** Python (pandas, statsmodels, scikit-learn, scikit-uplift, econml), PostgreSQL, Excel, Power BI; Claude Code as AI coding assistant.
+**Tools:** Python (pandas, statsmodels, scikit-learn, scikit-uplift, econml, Streamlit), PostgreSQL, Excel, Power BI, GitHub Actions; Claude Code as AI coding assistant.
