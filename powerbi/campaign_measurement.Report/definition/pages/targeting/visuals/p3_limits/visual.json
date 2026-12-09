@@ -1,0 +1,37 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "name": "p3_limits",
+  "position": {
+    "x": 20,
+    "y": 910,
+    "z": 17,
+    "height": 50,
+    "width": 1240,
+    "tabOrder": 17
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Best depth is the peak of a noisy curve: judge depths by the gain intervals. Profit values an extra purchase at the client's average past receipt, with the margin and SMS cost set above. The causal forest was chosen after seeing results; the pre-registered T-learner never beat sending to everyone with confidence.",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#666666"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

@@ -1,0 +1,126 @@
+table Segments
+	lineageTag: 21f5b1fb-fbd3-4715-bd82-70838dbf232b
+
+	column family
+		dataType: string
+		lineageTag: 22bcbb4f-9918-4352-b26b-91f7d5dbe6d6
+		summarizeBy: none
+		sourceColumn: family
+
+		annotation SummarizationSetBy = Automatic
+
+	column level
+		dataType: string
+		lineageTag: 71fb7ac8-e669-4552-baa2-587c4c5b2244
+		summarizeBy: none
+		sourceColumn: level
+
+		annotation SummarizationSetBy = Automatic
+
+	column p_holm
+		dataType: double
+		lineageTag: c365bf0c-c61e-47b9-b136-99570410a387
+		summarizeBy: sum
+		sourceColumn: p_holm
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column put_off
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 08131850-e80b-481f-bd32-386e0ba34dea
+		summarizeBy: none
+		sourceColumn: put_off
+
+		annotation SummarizationSetBy = Automatic
+
+	column family_heterogeneous
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: b7d65c26-0c33-4464-9b73-a132282dd662
+		summarizeBy: none
+		sourceColumn: family_heterogeneous
+
+		annotation SummarizationSetBy = Automatic
+
+	column family_p_holm
+		dataType: double
+		lineageTag: 0796e815-df37-4a2f-b405-e76f15c16b86
+		summarizeBy: sum
+		sourceColumn: family_p_holm
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column clients
+		dataType: int64
+		formatString: 0
+		lineageTag: 1e4a8cd9-ec84-494c-b657-703572df13f5
+		summarizeBy: sum
+		sourceColumn: clients
+
+		annotation SummarizationSetBy = Automatic
+
+	column rate_sms_pct
+		dataType: double
+		lineageTag: 21aecd76-cd64-4450-bbcf-58179f1c0f5d
+		summarizeBy: sum
+		sourceColumn: rate_sms_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rate_control_pct
+		dataType: double
+		lineageTag: 2e1c2a46-bf23-4ee2-a1e8-86277fb7aa15
+		summarizeBy: sum
+		sourceColumn: rate_control_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column effect_pp
+		dataType: double
+		lineageTag: 9338494e-43cb-4af3-b33b-ecf6409438a2
+		summarizeBy: sum
+		sourceColumn: effect_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_low_pp
+		dataType: double
+		lineageTag: 189a13ba-8fd9-47c5-b805-783569d787b0
+		summarizeBy: sum
+		sourceColumn: ci_low_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_high_pp
+		dataType: double
+		lineageTag: 8394c047-d5ba-477b-bd81-935a55d8e0e2
+		summarizeBy: sum
+		sourceColumn: ci_high_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'report v_pbi_segments' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_segments = Source{[Schema="report",Item="v_pbi_segments"]}[Data]
+				in
+				    report_v_pbi_segments
+
+	annotation PBI_ResultType = Table

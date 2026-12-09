@@ -1,0 +1,120 @@
+table 'Profit Curve'
+	lineageTag: 19bd9251-b0d7-48b3-86ea-87f60c5b5333
+
+	column score
+		dataType: string
+		lineageTag: c7c1d76e-a39d-4b47-af50-36ba2db50eb7
+		summarizeBy: none
+		sourceColumn: score
+
+		annotation SummarizationSetBy = Automatic
+
+	column depth_pct
+		dataType: int64
+		formatString: 0
+		lineageTag: 6bc81888-9083-440e-9ee5-6275d9613125
+		summarizeBy: sum
+		sourceColumn: depth_pct
+
+		annotation SummarizationSetBy = Automatic
+
+	column depth
+		dataType: double
+		lineageTag: 36c0c16d-903e-4791-becf-d193f1772fbe
+		summarizeBy: sum
+		sourceColumn: depth
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column effect
+		dataType: double
+		lineageTag: 0876b4ff-ffc5-462a-9119-8673ad00a3ac
+		summarizeBy: sum
+		sourceColumn: effect
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column revenue_effect
+		dataType: double
+		lineageTag: ef85a35c-f15a-4d33-9bc2-1e4caa9ccc4e
+		summarizeBy: sum
+		sourceColumn: revenue_effect
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rev_low
+		dataType: double
+		lineageTag: b10a2ce0-5e16-4ed4-a97f-b0bb3ad944eb
+		summarizeBy: sum
+		sourceColumn: rev_low
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rev_high
+		dataType: double
+		lineageTag: b05ed62e-35d0-4681-8b0f-8414f853b1cf
+		summarizeBy: sum
+		sourceColumn: rev_high
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rev_vs_all_low
+		dataType: double
+		lineageTag: dd2febc9-cbd3-4394-9767-31e3864d7e5a
+		summarizeBy: sum
+		sourceColumn: rev_vs_all_low
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rev_vs_all_high
+		dataType: double
+		lineageTag: ecc095c1-d8f1-4dbb-9a04-0143c8b3a96d
+		summarizeBy: sum
+		sourceColumn: rev_vs_all_high
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rev_vs_spend_low
+		dataType: double
+		lineageTag: 982ea8ba-2b01-4541-9df6-ac624ac6ac76
+		summarizeBy: sum
+		sourceColumn: rev_vs_spend_low
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rev_vs_spend_high
+		dataType: double
+		lineageTag: e4fb1a21-c92f-480b-bf8c-bc572fb0e33b
+		summarizeBy: sum
+		sourceColumn: rev_vs_spend_high
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'report v_pbi_profit_curve' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_profit_curve = Source{[Schema="report",Item="v_pbi_profit_curve"]}[Data]
+				in
+				    report_v_pbi_profit_curve
+
+	annotation PBI_ResultType = Table

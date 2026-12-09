@@ -31,3 +31,7 @@ desktop.ini
 # Office lock and backup files
 ~$*
 *.pbix.bak
+
+# Power BI project local files
+**/.pbi/localSettings.json
+**/.pbi/cache.abf

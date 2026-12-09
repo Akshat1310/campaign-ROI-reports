@@ -1,0 +1,32 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-IN
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_QueryOrder = ["report v_pbi_attribution","report v_pbi_balance","report v_pbi_benchmark_scores","report v_pbi_deciles","report v_pbi_holdout","report v_pbi_model_constants","report v_pbi_profit_curve","report v_pbi_qini","report v_pbi_rankings","report v_pbi_readout","report v_pbi_segments"]
+
+annotation PBI_ProTooling = ["MCP-PBIModeling","DevMode"]
+
+ref table Attribution
+ref table Balance
+ref table 'Benchmark Scores'
+ref table Deciles
+ref table Holdout
+ref table 'Model Constants'
+ref table 'Profit Curve'
+ref table Qini
+ref table Rankings
+ref table Readout
+ref table Segments
+ref table 'Gross Margin'
+ref table 'SMS Cost'
+ref table 'Evaluated Depth'
+ref table _Measures
+
+ref cultureInfo en-US

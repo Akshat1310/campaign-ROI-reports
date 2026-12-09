@@ -1,0 +1,97 @@
+table Holdout
+	lineageTag: 63b1c107-b9cc-411f-a677-9318b25f1400
+
+	column dataset
+		dataType: string
+		lineageTag: 7bb9b6d1-7267-4961-837c-3c3dd439af4d
+		summarizeBy: none
+		sourceColumn: dataset
+
+		annotation SummarizationSetBy = Automatic
+
+	column campaign
+		dataType: string
+		lineageTag: c7c97d88-db1f-461f-8ad1-2cacdf2f2f3d
+		summarizeBy: none
+		sourceColumn: campaign
+
+		annotation SummarizationSetBy = Automatic
+
+	column list
+		dataType: string
+		lineageTag: ab752f60-be25-4162-903e-8eb3781d9a9a
+		summarizeBy: none
+		sourceColumn: list
+
+		annotation SummarizationSetBy = Automatic
+
+	column holdout_share
+		dataType: double
+		formatString: 0%
+		lineageTag: c16240ec-a889-481e-a9f2-a087ef98e16b
+		summarizeBy: sum
+		sourceColumn: holdout_share
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column n_holdout
+		dataType: int64
+		formatString: 0
+		lineageTag: d5448a67-a439-4ad5-a57f-323fd7d1f5ae
+		summarizeBy: sum
+		sourceColumn: n_holdout
+
+		annotation SummarizationSetBy = Automatic
+
+	column power
+		dataType: double
+		lineageTag: 94351145-5777-4441-b107-f9baf2b9eb4e
+		summarizeBy: sum
+		sourceColumn: power
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column forgone_incremental_buyers
+		dataType: double
+		lineageTag: 6b25f112-3d6f-4d71-b667-1b406260ef3c
+		summarizeBy: sum
+		sourceColumn: forgone_incremental_buyers
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_half_width_pp
+		dataType: double
+		lineageTag: 06cd5f53-fce6-478f-a434-b5357deda785
+		summarizeBy: sum
+		sourceColumn: ci_half_width_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column mde_80_pp
+		dataType: double
+		lineageTag: eca2ffd9-2aae-4f9c-891d-f1c55dce92f7
+		summarizeBy: sum
+		sourceColumn: mde_80_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'report v_pbi_holdout' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_holdout = Source{[Schema="report",Item="v_pbi_holdout"]}[Data]
+				in
+				    report_v_pbi_holdout
+
+	annotation PBI_ResultType = Table

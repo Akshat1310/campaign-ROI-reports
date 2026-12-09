@@ -1,0 +1,187 @@
+table 'Benchmark Scores'
+	lineageTag: b764cd79-b151-4328-9270-7fe3f7873838
+
+	column dataset
+		dataType: string
+		lineageTag: f16b2aed-1dbc-4b1c-a612-641dc868a752
+		summarizeBy: none
+		sourceColumn: dataset
+
+		annotation SummarizationSetBy = Automatic
+
+	column campaign
+		dataType: string
+		lineageTag: 434f597b-98fd-467b-a9df-0fedb1aece7f
+		summarizeBy: none
+		sourceColumn: campaign
+
+		annotation SummarizationSetBy = Automatic
+
+	column scenario
+		dataType: string
+		lineageTag: 41909c78-6691-4927-804e-af1c343e5a53
+		summarizeBy: none
+		sourceColumn: scenario
+
+		annotation SummarizationSetBy = Automatic
+
+	column method
+		dataType: string
+		lineageTag: c3b9c5a7-60d5-45a2-8f4f-09d2c4b957a6
+		summarizeBy: none
+		sourceColumn: method
+
+		annotation SummarizationSetBy = Automatic
+
+	column scored_against
+		dataType: string
+		lineageTag: 24e66b11-e094-40be-9b40-58d3c133f547
+		summarizeBy: none
+		sourceColumn: scored_against
+
+		annotation SummarizationSetBy = Automatic
+
+	column draws
+		dataType: int64
+		formatString: 0
+		lineageTag: 3d2a3f50-77fc-4a6a-ab0d-7c251d644246
+		summarizeBy: sum
+		sourceColumn: draws
+
+		annotation SummarizationSetBy = Automatic
+
+	column bias_limit_pp
+		dataType: double
+		lineageTag: 6c04e093-0d04-4825-a6e0-897d5328f56c
+		summarizeBy: sum
+		sourceColumn: bias_limit_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column experiment
+		dataType: string
+		lineageTag: 764ae9cd-79a0-470d-a649-d225342de441
+		summarizeBy: none
+		sourceColumn: experiment
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_rd
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 0bac4974-6bcf-4bc6-ada9-64711c8b6535
+		summarizeBy: none
+		sourceColumn: is_rd
+
+		annotation SummarizationSetBy = Automatic
+
+	column truth_pp
+		dataType: double
+		lineageTag: f1de5a29-9d37-44f7-aac4-edc0399e8b31
+		summarizeBy: sum
+		sourceColumn: truth_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column mean_estimate_pp
+		dataType: double
+		lineageTag: fdfc58ac-302f-40f6-b27c-b0b5caf7c65c
+		summarizeBy: sum
+		sourceColumn: mean_estimate_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column bias
+		dataType: double
+		lineageTag: 5babe149-84fe-4644-b001-2728c3f34a71
+		summarizeBy: sum
+		sourceColumn: bias
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column bias_ci_low
+		dataType: double
+		lineageTag: a33cbe9e-0a8d-44fb-bc81-1be4bf8ccc1e
+		summarizeBy: sum
+		sourceColumn: bias_ci_low
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column bias_ci_high
+		dataType: double
+		lineageTag: 227c6a84-65a7-4c39-9e25-3b4623b0c216
+		summarizeBy: sum
+		sourceColumn: bias_ci_high
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rmse
+		dataType: double
+		lineageTag: 9291bdc3-1baa-4b7e-8849-c6eaa93e94d9
+		summarizeBy: sum
+		sourceColumn: rmse
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column coverage
+		dataType: double
+		lineageTag: fae33f35-2d30-4cd7-b65d-54146fd656ff
+		summarizeBy: sum
+		sourceColumn: coverage
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column mean_se_pp
+		dataType: double
+		lineageTag: 1127f1f6-3983-41de-86fd-af5a0041ccc2
+		summarizeBy: sum
+		sourceColumn: mean_se_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column acceptable
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: ec0f5ebc-77d1-479c-9385-ae888fa45803
+		summarizeBy: none
+		sourceColumn: acceptable
+
+		annotation SummarizationSetBy = Automatic
+
+	column bias_is_real
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 3b3999c7-de10-4ab0-a2ab-38fd86b37416
+		summarizeBy: none
+		sourceColumn: bias_is_real
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'report v_pbi_benchmark_scores' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_benchmark_scores = Source{[Schema="report",Item="v_pbi_benchmark_scores"]}[Data]
+				in
+				    report_v_pbi_benchmark_scores
+
+	annotation PBI_ResultType = Table

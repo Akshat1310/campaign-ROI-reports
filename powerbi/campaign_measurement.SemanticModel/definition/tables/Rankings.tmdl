@@ -1,0 +1,54 @@
+table Rankings
+	lineageTag: 81cc8bc7-9a4b-4a1a-9a96-6829ea717c13
+
+	column score
+		dataType: string
+		lineageTag: 3cbd61c4-98ae-4a87-90df-ceaed3f17581
+		summarizeBy: none
+		sourceColumn: score
+
+		annotation SummarizationSetBy = Automatic
+
+	column ranking
+		dataType: string
+		lineageTag: f7e35db3-825b-4793-8f33-e1bec1d1843e
+		summarizeBy: none
+		sourceColumn: ranking
+
+		annotation SummarizationSetBy = Automatic
+
+	column sort_order
+		dataType: int64
+		formatString: 0
+		lineageTag: 8b12c6f5-d1fa-4c3a-8be1-27ad5888c242
+		summarizeBy: sum
+		sourceColumn: sort_order
+
+		annotation SummarizationSetBy = Automatic
+
+	column ranking_type
+		dataType: string
+		lineageTag: baabf54a-2ee9-4263-9ec8-9b509e21d84f
+		summarizeBy: none
+		sourceColumn: ranking_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column note
+		dataType: string
+		lineageTag: 87c1083a-8eba-4341-8b50-5dcbc945613c
+		summarizeBy: none
+		sourceColumn: note
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'report v_pbi_rankings' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_rankings = Source{[Schema="report",Item="v_pbi_rankings"]}[Data]
+				in
+				    report_v_pbi_rankings
+
+	annotation PBI_ResultType = Table

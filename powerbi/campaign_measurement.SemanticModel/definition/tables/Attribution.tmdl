@@ -1,0 +1,94 @@
+table Attribution
+	lineageTag: 79b197af-2c94-46f6-87e4-f9c066583a8a
+
+	column dataset
+		dataType: string
+		lineageTag: 5916ad40-d949-41e7-a7be-754a3c66db20
+		summarizeBy: none
+		sourceColumn: dataset
+
+		annotation SummarizationSetBy = Automatic
+
+	column campaign
+		dataType: string
+		lineageTag: 163d0e91-1602-4a12-86b3-abab89ae9006
+		summarizeBy: none
+		sourceColumn: campaign
+
+		annotation SummarizationSetBy = Automatic
+
+	column list
+		dataType: string
+		lineageTag: e8a0cab0-ee7f-42ac-8e68-a230515e5768
+		summarizeBy: none
+		sourceColumn: list
+
+		annotation SummarizationSetBy = Automatic
+
+	column measure
+		dataType: string
+		lineageTag: 6b0ec387-3f44-4abf-98ce-6f76cbd92aef
+		summarizeBy: none
+		sourceColumn: measure
+
+		annotation SummarizationSetBy = Automatic
+
+	column value
+		dataType: double
+		lineageTag: 29d8f38f-8201-4ad9-9b40-2f0168b9bdd9
+		summarizeBy: sum
+		sourceColumn: value
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_low
+		dataType: double
+		formatString: 0.0
+		lineageTag: 5237bae0-dbce-4c1c-9db7-606f803b7442
+		summarizeBy: sum
+		sourceColumn: ci_low
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_high
+		dataType: double
+		formatString: 0.0
+		lineageTag: ebf6cf0d-4c59-4a9f-9f63-243fc9bd4e59
+		summarizeBy: sum
+		sourceColumn: ci_high
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column n_sent
+		dataType: int64
+		formatString: 0
+		lineageTag: 0301462e-c863-4fe8-bf9d-9b03e67f4a92
+		summarizeBy: sum
+		sourceColumn: n_sent
+
+		annotation SummarizationSetBy = Automatic
+
+	column measure_type
+		dataType: string
+		lineageTag: 55e15fac-0318-473a-ac67-4a2d450674a1
+		summarizeBy: none
+		sourceColumn: measure_type
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'report v_pbi_attribution' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_attribution = Source{[Schema="report",Item="v_pbi_attribution"]}[Data]
+				in
+				    report_v_pbi_attribution
+
+	annotation PBI_ResultType = Table

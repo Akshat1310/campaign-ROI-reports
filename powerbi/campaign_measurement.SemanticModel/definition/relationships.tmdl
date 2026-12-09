@@ -1,0 +1,11 @@
+relationship AutoDetected_62d0d843-5c71-4c42-bbdd-8437e0c03d72
+	fromColumn: Deciles.score
+	toColumn: Rankings.score
+
+relationship AutoDetected_4c8dc5af-d1e1-4f06-b767-a3eac937a990
+	fromColumn: 'Profit Curve'.score
+	toColumn: Rankings.score
+
+relationship AutoDetected_ff57ddc2-1855-44b6-80cc-06f70c8fefa5
+	fromColumn: Qini.score
+	toColumn: Rankings.score

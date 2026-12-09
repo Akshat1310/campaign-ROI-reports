@@ -1,0 +1,79 @@
+table Deciles
+	lineageTag: 92590828-2a1b-4af5-a207-20f9efd71db8
+
+	column score
+		dataType: string
+		lineageTag: d20327ca-f062-4e6d-8220-0d41b4459a05
+		summarizeBy: none
+		sourceColumn: score
+
+		annotation SummarizationSetBy = Automatic
+
+	column decile
+		dataType: int64
+		formatString: 0
+		lineageTag: 926cb613-3326-4966-8e7d-cffad2ccf18e
+		summarizeBy: sum
+		sourceColumn: decile
+
+		annotation SummarizationSetBy = Automatic
+
+	column mean_receipt_value
+		dataType: double
+		lineageTag: b39e515b-4556-4337-ae14-ae04e2c761a2
+		summarizeBy: sum
+		sourceColumn: mean_receipt_value
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column clients
+		dataType: int64
+		formatString: 0
+		lineageTag: 374043f9-5afd-4971-b8a4-7ff11fea8dcf
+		summarizeBy: sum
+		sourceColumn: clients
+
+		annotation SummarizationSetBy = Automatic
+
+	column effect_pp
+		dataType: double
+		lineageTag: 6beb6a48-7456-489f-a552-b236a0a3c9d6
+		summarizeBy: sum
+		sourceColumn: effect_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_low_pp
+		dataType: double
+		lineageTag: 71fe4d41-03cf-4b54-ac24-ff4b39c0450c
+		summarizeBy: sum
+		sourceColumn: ci_low_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_high_pp
+		dataType: double
+		lineageTag: 4c5f56b9-f2a5-49bb-ae2e-504ca62e7659
+		summarizeBy: sum
+		sourceColumn: ci_high_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'report v_pbi_deciles' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_deciles = Source{[Schema="report",Item="v_pbi_deciles"]}[Data]
+				in
+				    report_v_pbi_deciles
+
+	annotation PBI_ResultType = Table

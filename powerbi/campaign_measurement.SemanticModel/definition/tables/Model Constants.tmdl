@@ -1,0 +1,63 @@
+table 'Model Constants'
+	lineageTag: 081bdae6-01de-4180-a8c0-4632fdb15313
+
+	column list_size_estimated
+		dataType: double
+		lineageTag: aae3ac6c-05fb-4b54-93b0-a63b3f836f4f
+		summarizeBy: sum
+		sourceColumn: list_size_estimated
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column mean_receipt_value
+		dataType: double
+		lineageTag: ab6897c8-001a-4cdb-bb10-5515bb4d5b82
+		summarizeBy: sum
+		sourceColumn: mean_receipt_value
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column gross_margin_base
+		dataType: double
+		lineageTag: ab4f947d-00d6-4879-8783-0e18cc239f24
+		summarizeBy: sum
+		sourceColumn: gross_margin_base
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column sms_cost_base
+		dataType: double
+		lineageTag: 5a5f8176-e46c-4ab4-95aa-3026d0aa45b2
+		summarizeBy: sum
+		sourceColumn: sms_cost_base
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column n_boot
+		dataType: double
+		lineageTag: 7c0add3f-2e54-4e85-9bca-99b4acf4673d
+		summarizeBy: sum
+		sourceColumn: n_boot
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'report v_pbi_model_constants' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_model_constants = Source{[Schema="report",Item="v_pbi_model_constants"]}[Data]
+				in
+				    report_v_pbi_model_constants
+
+	annotation PBI_ResultType = Table

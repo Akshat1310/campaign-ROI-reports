@@ -1,0 +1,167 @@
+table Readout
+	lineageTag: afdd2a0f-fa94-4cf0-a159-3973e791d910
+
+	column n
+		dataType: int64
+		formatString: 0
+		lineageTag: cee38906-be13-4ee0-833a-b26c9f9bf571
+		summarizeBy: sum
+		sourceColumn: n
+
+		annotation SummarizationSetBy = Automatic
+
+	column n_sms
+		dataType: int64
+		formatString: 0
+		lineageTag: a1232504-4ab3-4f14-a9d1-d6524bd5df11
+		summarizeBy: sum
+		sourceColumn: n_sms
+
+		annotation SummarizationSetBy = Automatic
+
+	column n_control
+		dataType: int64
+		formatString: 0
+		lineageTag: 89be71a9-ceaa-4e85-b2be-2619e92e55c6
+		summarizeBy: sum
+		sourceColumn: n_control
+
+		annotation SummarizationSetBy = Automatic
+
+	column srm_chi2
+		dataType: double
+		lineageTag: 44aec228-c049-489a-8da7-e9e5fd17dc98
+		summarizeBy: sum
+		sourceColumn: srm_chi2
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column buyers_sms
+		dataType: int64
+		formatString: 0
+		lineageTag: bc8bfac5-7c50-4a71-a469-304abb776418
+		summarizeBy: sum
+		sourceColumn: buyers_sms
+
+		annotation SummarizationSetBy = Automatic
+
+	column buyers_control
+		dataType: int64
+		formatString: 0
+		lineageTag: 463d466d-d3f5-4b6e-9f70-147bf47a0896
+		summarizeBy: sum
+		sourceColumn: buyers_control
+
+		annotation SummarizationSetBy = Automatic
+
+	column sms_share_pct
+		dataType: double
+		lineageTag: 78729ea2-8fbc-41a9-8a5c-ed7060f385c1
+		summarizeBy: sum
+		sourceColumn: sms_share_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column srm_p_value
+		dataType: double
+		lineageTag: 88572bca-cb68-4972-b89f-b68bb929fa40
+		summarizeBy: sum
+		sourceColumn: srm_p_value
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column srm_ok
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 3e28da25-fdc7-4432-ba81-dfa64abc54b6
+		summarizeBy: none
+		sourceColumn: srm_ok
+
+		annotation SummarizationSetBy = Automatic
+
+	column rate_sms_pct
+		dataType: double
+		lineageTag: c257a690-41ad-4341-a1f9-9bf2b285a42c
+		summarizeBy: sum
+		sourceColumn: rate_sms_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rate_control_pct
+		dataType: double
+		lineageTag: 70a543b3-de8d-4829-b0f3-5ab526d3a869
+		summarizeBy: sum
+		sourceColumn: rate_control_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ate_pp
+		dataType: double
+		lineageTag: 93bb0dd9-b33f-4eee-93bc-b02173b24639
+		summarizeBy: sum
+		sourceColumn: ate_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column se_pp
+		dataType: double
+		lineageTag: 93f0bd67-76ce-45cd-9e06-acf11882ae7e
+		summarizeBy: sum
+		sourceColumn: se_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_low_pp
+		dataType: double
+		lineageTag: 97b0e323-4542-45da-82e2-b6796d2ac50d
+		summarizeBy: sum
+		sourceColumn: ci_low_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_high_pp
+		dataType: double
+		lineageTag: 57c0f569-1afd-4249-ab75-b712942dbd98
+		summarizeBy: sum
+		sourceColumn: ci_high_pp
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column p_value
+		dataType: double
+		lineageTag: 6f156cfb-409d-427e-94c1-85c3f4153ea0
+		summarizeBy: sum
+		sourceColumn: p_value
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'report v_pbi_readout' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_readout = Source{[Schema="report",Item="v_pbi_readout"]}[Data]
+				in
+				    report_v_pbi_readout
+
+	annotation PBI_ResultType = Table

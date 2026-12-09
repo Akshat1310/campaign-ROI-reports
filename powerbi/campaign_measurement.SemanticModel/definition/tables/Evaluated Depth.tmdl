@@ -1,0 +1,15 @@
+table 'Evaluated Depth'
+	lineageTag: 1ba41e90-b081-4b4b-b2bd-321153bf5a17
+
+	column 'Depth pct'
+		lineageTag: c33af1f7-c668-4db1-8094-a415a140870e
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 0
+				}
+
+	partition 'Evaluated Depth' = calculated
+		mode: import
+		source = GENERATESERIES(0, 100, 1)

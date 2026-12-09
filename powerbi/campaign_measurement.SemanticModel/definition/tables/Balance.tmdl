@@ -1,0 +1,60 @@
+table Balance
+	lineageTag: 9f08bb0a-2c23-438e-b6f5-b8c4d9c29db2
+
+	column covariate
+		dataType: string
+		lineageTag: 2e86f79b-4866-4bc0-a88c-d902a6480ec5
+		summarizeBy: none
+		sourceColumn: covariate
+
+		annotation SummarizationSetBy = Automatic
+
+	column mean_sms
+		dataType: double
+		lineageTag: 7208c102-8914-4eea-a5a7-e4f154c5d3cd
+		summarizeBy: sum
+		sourceColumn: mean_sms
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column mean_control
+		dataType: double
+		lineageTag: b32d30f8-a443-4379-ba56-a4412bfa2cb3
+		summarizeBy: sum
+		sourceColumn: mean_control
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column smd
+		dataType: double
+		lineageTag: 471c6c46-b0a8-4e18-9eb8-0a3e6bbd753d
+		summarizeBy: sum
+		sourceColumn: smd
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ok
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 40475b41-a8fd-4aea-96c8-66ebe7b445a4
+		summarizeBy: none
+		sourceColumn: ok
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'report v_pbi_balance' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_balance = Source{[Schema="report",Item="v_pbi_balance"]}[Data]
+				in
+				    report_v_pbi_balance
+
+	annotation PBI_ResultType = Table

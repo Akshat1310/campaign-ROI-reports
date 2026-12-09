@@ -1,0 +1,15 @@
+table 'SMS Cost'
+	lineageTag: 549eca95-d159-4821-902c-0fc59ba5a9f3
+
+	column 'Cost kopecks'
+		lineageTag: 481bdfa6-a618-44af-bc1f-152640d648e9
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 0
+				}
+
+	partition 'SMS Cost' = calculated
+		mode: import
+		source = GENERATESERIES(50, 800, 10)

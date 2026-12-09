@@ -1,0 +1,15 @@
+table 'Gross Margin'
+	lineageTag: b2fcf9ac-1344-4eea-9d4b-777e6acac13a
+
+	column 'Margin per mille'
+		lineageTag: bdaf41a8-bd0a-4fbc-b5ea-c6ca34e36daf
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 0
+				}
+
+	partition 'Gross Margin' = calculated
+		mode: import
+		source = GENERATESERIES(100, 400, 1)

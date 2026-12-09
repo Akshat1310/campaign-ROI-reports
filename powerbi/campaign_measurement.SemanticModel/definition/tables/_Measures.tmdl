@@ -1,0 +1,356 @@
+table _Measures
+	lineageTag: 328cc831-84bb-4aee-b736-bbc3e7e7cef3
+
+	measure Margin = SELECTEDVALUE ( 'Gross Margin'[Margin per mille], 246 ) / 1000
+		lineageTag: ce3dd98f-6bd6-43fc-ae9a-6899f91abcd7
+
+	measure 'SMS Cost' = SELECTEDVALUE ( 'SMS Cost'[Cost kopecks], 300 ) / 100
+		lineageTag: b80b288d-db09-45c5-a40a-b78c781fcc56
+
+	measure 'Evaluated Depth Pct' = SELECTEDVALUE ( 'Evaluated Depth'[Depth pct], 70 )
+		lineageTag: d6abb2c3-3080-4e5c-93ab-d3d249d293a4
+
+	measure 'List Size' = MAX ( 'Model Constants'[list_size_estimated] )
+		lineageTag: 70427ae0-710b-477a-9af0-5289e003f9c4
+
+	measure 'Mean Receipt Value' = MAX ( 'Model Constants'[mean_receipt_value] )
+		lineageTag: 2a99f3b3-c5d1-48c9-a0e0-03cc0a3552d7
+
+	measure 'SMS Effect (pp)' = MAX ( 'Readout'[ate_pp] )
+		lineageTag: 9fb83a7e-bd3c-45be-9880-f711703d2adf
+
+	measure 'SMS Effect CI Low (pp)' = MAX ( 'Readout'[ci_low_pp] )
+		lineageTag: eaa52cf8-a39c-41da-baed-a13f80af0294
+
+	measure 'SMS Effect CI High (pp)' = MAX ( 'Readout'[ci_high_pp] )
+		lineageTag: 12de4c8c-a232-40b3-b1e3-ec8e694b99a5
+
+	measure 'Purchase Rate SMS (%)' = MAX ( 'Readout'[rate_sms_pct] )
+		formatString: 0.00
+		lineageTag: ee4fce3a-5cad-4929-846b-05730cf3564b
+
+	measure 'Purchase Rate Control (%)' = MAX ( 'Readout'[rate_control_pct] )
+		formatString: 0.00
+		lineageTag: d92285b0-f687-4dee-a5e9-a149907c4045
+
+	measure 'SMS Effect Label' =
+			FORMAT ( [SMS Effect (pp)], "+0.00" ) & " pp (95% CI "
+			    & FORMAT ( [SMS Effect CI Low (pp)], "0.00" ) & " to "
+			    & FORMAT ( [SMS Effect CI High (pp)], "0.00" ) & ")"
+		lineageTag: 3116c647-69eb-4c43-9e3f-0d3b9666e31e
+
+	measure 'SRM p-value' = MAX ( 'Readout'[srm_p_value] )
+		lineageTag: 25b72c8e-0175-42ba-bd4d-7b29b9219c26
+
+	measure 'Max Abs SMD' = MAXX ( 'Balance', ABS ( 'Balance'[smd] ) )
+		lineageTag: f624d1d2-65df-4045-a8c0-6260dfaf9c4f
+
+	measure 'Randomization Check' =
+			IF (
+			    [Max Abs SMD] < 0.1 && [SRM p-value] >= 0.001,
+			    "Pass: max |SMD| " & FORMAT ( [Max Abs SMD], "0.0000" ) & ", SRM p = "
+			        & FORMAT ( [SRM p-value], "0.00" ),
+			    "FAIL: do not read the effect"
+			)
+		lineageTag: 6ee618bf-b637-4082-85b7-fe1c3bfdd298
+
+	measure 'Bias (pp)' = IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[bias] ) )
+		formatString: +0.00;-0.00;0.00
+		lineageTag: 8e574119-d6b4-4e0e-bbd7-2470f801ee3c
+
+	measure 'Bias CI Low (pp)' = IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[bias_ci_low] ) )
+		formatString: +0.00;-0.00;0.00
+		lineageTag: 4069367b-a10a-4bed-9453-e5c355e653f1
+
+	measure 'Bias CI High (pp)' = IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[bias_ci_high] ) )
+		formatString: +0.00;-0.00;0.00
+		lineageTag: 044d5efc-532b-4275-8b8d-c4e042b9ca03
+
+	measure 'RMSE (pp)' = IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[rmse] ) )
+		formatString: 0.00
+		lineageTag: f81fd330-7815-4cfb-afc1-bbc76fa7f6c7
+
+	measure 'Coverage (%)' = IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[coverage] ) )
+		formatString: 0
+		lineageTag: e8d96522-73fe-4446-a926-06f68e68d478
+
+	measure Verdict =
+			IF (
+			    HASONEVALUE ( 'Benchmark Scores'[method] ),
+			    IF ( [Acceptable Cells] > 0, "Acceptable", "Not acceptable" )
+			)
+		lineageTag: 074a73ab-31ca-4ceb-94f8-0a16d2e4b02d
+
+	measure 'Acceptable Cells' = CALCULATE ( COUNTROWS ( 'Benchmark Scores' ), 'Benchmark Scores'[acceptable] = TRUE () )
+		lineageTag: 91f5edcf-217a-4d16-8174-0103e5fc8110
+
+	measure 'Scored Cells' = COUNTROWS ( 'Benchmark Scores' )
+		lineageTag: e2aa8f8f-ce23-491c-a54e-fe1f492680f5
+
+	measure 'Attribution Inflation (x)' =
+			CALCULATE (
+			    MAX ( 'Attribution'[value] ),
+			    'Attribution'[measure_type] = "inflation factor"
+			)
+		formatString: 0.0
+		lineageTag: 51de61aa-b7f5-4a14-b88d-215d90ca1ef3
+
+	measure 'Clients Sent' =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX ( 'Profit Curve', 'Profit Curve'[depth] * [List Size] )
+			)
+		lineageTag: b1c2bfff-8132-4f74-97f3-ca0e32b0b82f
+
+	measure 'Incremental Buyers' =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX ( 'Profit Curve', 'Profit Curve'[effect] * ( 'Profit Curve'[depth] * [List Size] ) )
+			)
+		lineageTag: 3070ea5c-5005-44de-a423-c569db9e9c0a
+
+	measure Profit =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX (
+			        'Profit Curve',
+			        VAR sent = 'Profit Curve'[depth] * [List Size]
+			        RETURN [Margin] * ( 'Profit Curve'[revenue_effect] * sent ) - [SMS Cost] * sent
+			    )
+			)
+		formatString: #,0
+		lineageTag: e4e5770a-457e-4c6e-9f0c-dda46970bb9c
+
+	measure 'Profit Low' =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX (
+			        'Profit Curve',
+			        [Margin] * ( 'Profit Curve'[rev_low] * [List Size] )
+			            - [SMS Cost] * ( 'Profit Curve'[depth] * [List Size] )
+			    )
+			)
+		formatString: #,0
+		lineageTag: b9aa33b0-ae52-406c-b1bf-9a2d14c69135
+
+	measure 'Profit High' =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX (
+			        'Profit Curve',
+			        [Margin] * ( 'Profit Curve'[rev_high] * [List Size] )
+			            - [SMS Cost] * ( 'Profit Curve'[depth] * [List Size] )
+			    )
+			)
+		formatString: #,0
+		lineageTag: abaa386e-aa8d-4961-a00c-db8b22a4834a
+
+	measure 'Profit Send To Everyone' =
+			CALCULATE (
+			    [Profit],
+			    REMOVEFILTERS ( 'Profit Curve' ),
+			    VALUES ( 'Rankings'[score] ),
+			    'Profit Curve'[depth_pct] = 100
+			)
+		formatString: #,0
+		lineageTag: 2635d782-2a0e-4c47-8439-dd1a4c551455
+
+	measure 'Gain vs Send To Everyone' = [Profit] - [Profit Send To Everyone]
+		formatString: #,0
+		lineageTag: 594df8c3-c619-4dcb-a562-d130e0b20bd7
+
+	measure 'Gain vs Send To Everyone Low' =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX (
+			        'Profit Curve',
+			        [Margin] * ( 'Profit Curve'[rev_vs_all_low] * [List Size] )
+			            - [SMS Cost] * ( 'Profit Curve'[depth] * [List Size] - [List Size] )
+			    )
+			)
+		formatString: #,0
+		lineageTag: ee422b5f-8392-4de6-b1d4-2fa4ce21c15e
+
+	measure 'Gain vs Send To Everyone High' =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX (
+			        'Profit Curve',
+			        [Margin] * ( 'Profit Curve'[rev_vs_all_high] * [List Size] )
+			            - [SMS Cost] * ( 'Profit Curve'[depth] * [List Size] - [List Size] )
+			    )
+			)
+		formatString: #,0
+		lineageTag: d1bb9e35-ca22-41f6-a09f-ad7897e118d3
+
+	measure 'Gain vs Spend List Low' =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX ( 'Profit Curve', [Margin] * ( 'Profit Curve'[rev_vs_spend_low] * [List Size] ) )
+			)
+		formatString: #,0
+		lineageTag: e5b5191c-912f-4a53-ac14-07a8e824ae04
+
+	measure 'Gain vs Spend List High' =
+			IF (
+			    HASONEVALUE ( 'Rankings'[score] ),
+			    SUMX ( 'Profit Curve', [Margin] * ( 'Profit Curve'[rev_vs_spend_high] * [List Size] ) )
+			)
+		formatString: #,0
+		lineageTag: df101424-7f84-4dee-8108-f0b5e3f25ec1
+
+	measure 'Best Depth' =
+			VAR curve =
+			    ADDCOLUMNS (
+			        CALCULATETABLE ( VALUES ( 'Profit Curve'[depth_pct] ), REMOVEFILTERS ( 'Profit Curve' ) ),
+			        "@profit", [Profit]
+			    )
+			VAR best = MAXX ( curve, [@profit] )
+			RETURN
+			    IF (
+			        HASONEVALUE ( 'Rankings'[score] ),
+			        MINX ( FILTER ( curve, [@profit] = best ), 'Profit Curve'[depth_pct] ) / 100
+			    )
+		formatString: 0%
+		lineageTag: 29977218-912f-4953-bbd9-703e0cb073d2
+
+	measure 'Profit at Best Depth' =
+			VAR curve =
+			    ADDCOLUMNS (
+			        CALCULATETABLE ( VALUES ( 'Profit Curve'[depth_pct] ), REMOVEFILTERS ( 'Profit Curve' ) ),
+			        "@profit", [Profit]
+			    )
+			RETURN
+			    IF ( HASONEVALUE ( 'Rankings'[score] ), MAXX ( curve, [@profit] ) )
+		formatString: #,0
+		lineageTag: b9226325-2705-4971-9717-6ef6eecb34a1
+
+	measure 'Profit at Evaluated Depth' =
+			VAR d = [Evaluated Depth Pct]
+			RETURN
+			    CALCULATE (
+			        [Profit],
+			        REMOVEFILTERS ( 'Profit Curve' ),
+			        VALUES ( 'Rankings'[score] ),
+			        'Profit Curve'[depth_pct] = d
+			    )
+		formatString: #,0
+		lineageTag: f0c355c1-0476-45e9-8ae2-f4d6e479e788
+
+	measure 'Profit at Evaluated Depth Low' =
+			VAR d = [Evaluated Depth Pct]
+			RETURN
+			    CALCULATE (
+			        [Profit Low],
+			        REMOVEFILTERS ( 'Profit Curve' ),
+			        VALUES ( 'Rankings'[score] ),
+			        'Profit Curve'[depth_pct] = d
+			    )
+		formatString: #,0
+		lineageTag: 87234ca3-e3b3-477e-8648-edf139fa0803
+
+	measure 'Profit at Evaluated Depth High' =
+			VAR d = [Evaluated Depth Pct]
+			RETURN
+			    CALCULATE (
+			        [Profit High],
+			        REMOVEFILTERS ( 'Profit Curve' ),
+			        VALUES ( 'Rankings'[score] ),
+			        'Profit Curve'[depth_pct] = d
+			    )
+		formatString: #,0
+		lineageTag: 82cb3c50-005e-43ae-bb44-4b07fa3e793c
+
+	measure 'Gain vs Everyone at Evaluated Depth' =
+			VAR d = [Evaluated Depth Pct]
+			RETURN
+			    CALCULATE (
+			        [Gain vs Send To Everyone],
+			        REMOVEFILTERS ( 'Profit Curve' ),
+			        VALUES ( 'Rankings'[score] ),
+			        'Profit Curve'[depth_pct] = d
+			    )
+		formatString: #,0
+		lineageTag: 1d45ad42-fe07-4e80-92b8-96a8ecfc92c3
+
+	measure 'Gain vs Everyone at Evaluated Depth Low' =
+			VAR d = [Evaluated Depth Pct]
+			RETURN
+			    CALCULATE (
+			        [Gain vs Send To Everyone Low],
+			        REMOVEFILTERS ( 'Profit Curve' ),
+			        VALUES ( 'Rankings'[score] ),
+			        'Profit Curve'[depth_pct] = d
+			    )
+		formatString: #,0
+		lineageTag: 6dedc6da-2ef8-4642-b70d-91935b820575
+
+	measure 'Gain vs Everyone at Evaluated Depth High' =
+			VAR d = [Evaluated Depth Pct]
+			RETURN
+			    CALCULATE (
+			        [Gain vs Send To Everyone High],
+			        REMOVEFILTERS ( 'Profit Curve' ),
+			        VALUES ( 'Rankings'[score] ),
+			        'Profit Curve'[depth_pct] = d
+			    )
+		formatString: #,0
+		lineageTag: 9a89461e-b941-4992-af05-6157c3434cd6
+
+	measure 'Break-even Uplift' = DIVIDE ( [SMS Cost], [Margin] * [Mean Receipt Value] )
+		formatString: 0.00%
+		lineageTag: 09911123-5cf4-4cf0-ab5f-85aa5b411756
+
+	measure 'Break-even SMS Cost Send To Everyone' =
+			[Margin]
+			    * CALCULATE (
+			        MAX ( 'Profit Curve'[revenue_effect] ),
+			        REMOVEFILTERS ( 'Profit Curve' ),
+			        VALUES ( 'Rankings'[score] ),
+			        'Profit Curve'[depth_pct] = 100
+			    )
+		formatString: 0.00
+		lineageTag: dc597385-0366-4ac6-8f54-34d9fbd5a0ff
+
+	measure 'Assumptions Label' =
+			"Margin " & FORMAT ( [Margin], "0.0%", "en-US" ) & " | SMS " & FORMAT ( [SMS Cost], "0.00", "en-US" )
+			    & " RUB | list of " & FORMAT ( [List Size], "#,0", "en-US" ) & " clients"
+		lineageTag: b1b5fcc8-de3a-41bc-b490-b3e3203d22e1
+
+	measure 'Verdict Colour' =
+			IF (
+			    HASONEVALUE ( 'Benchmark Scores'[method] ),
+			    IF ( [Acceptable Cells] > 0, "#D8F0E0", "#F8DCDC" )
+			)
+		lineageTag: 54d1b323-73d0-42f8-993b-a1d2a6be1f01
+
+	measure 'Profit at Best Depth Label' = FORMAT ( [Profit at Best Depth], "#,0", "en-US" ) & " RUB"
+		lineageTag: d6de8ed6-ebc2-4758-a9b7-6ffe29e3d0db
+
+	measure 'Profit at Evaluated Depth Label' =
+			IF (
+			    NOT ISBLANK ( [Profit at Evaluated Depth] ),
+			    FORMAT ( [Profit at Evaluated Depth], "#,0", "en-US" ) & " RUB"
+			        & UNICHAR ( 10 ) & "95% CI " & FORMAT ( [Profit at Evaluated Depth Low], "#,0", "en-US" )
+			        & " to " & FORMAT ( [Profit at Evaluated Depth High], "#,0", "en-US" )
+			)
+		lineageTag: 603e4706-25ea-4c9b-83ec-25c04dcda2c6
+
+	measure 'Gain vs Everyone at Evaluated Depth Label' =
+			IF (
+			    NOT ISBLANK ( [Gain vs Everyone at Evaluated Depth] ),
+			    FORMAT ( [Gain vs Everyone at Evaluated Depth], "+#,0;-#,0", "en-US" ) & " RUB"
+			        & UNICHAR ( 10 ) & "95% CI " & FORMAT ( [Gain vs Everyone at Evaluated Depth Low], "+#,0;-#,0", "en-US" )
+			        & " to " & FORMAT ( [Gain vs Everyone at Evaluated Depth High], "+#,0;-#,0", "en-US" )
+			)
+		lineageTag: 09dd8247-f6d9-4065-841b-cb17f554992d
+
+	column Column
+		isHidden
+		lineageTag: cdfaf9a1-d72a-451f-a879-b7adb43343a4
+		isNameInferred
+		sourceColumn: [Column]
+
+	partition _Measures = calculated
+		mode: import
+		source = ROW("Column", BLANK())

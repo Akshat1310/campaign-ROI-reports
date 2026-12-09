@@ -1,0 +1,59 @@
+table Qini
+	lineageTag: 52deeece-312e-4827-9332-d6631a483e60
+
+	column score
+		dataType: string
+		lineageTag: 667cf24f-f2dd-45a7-9eb3-9372bfe9bd6f
+		summarizeBy: none
+		sourceColumn: score
+
+		annotation SummarizationSetBy = Automatic
+
+	column evaluation
+		dataType: string
+		lineageTag: 2d86fca7-4449-433d-9699-dd5dfeb29e57
+		summarizeBy: none
+		sourceColumn: evaluation
+
+		annotation SummarizationSetBy = Automatic
+
+	column qini
+		dataType: double
+		lineageTag: 6a37473c-f13d-4dd5-8496-ab67e82dab4c
+		summarizeBy: sum
+		sourceColumn: qini
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_low
+		dataType: double
+		lineageTag: 40759cba-8045-405e-bd9f-3133f20eb43f
+		summarizeBy: sum
+		sourceColumn: ci_low
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ci_high
+		dataType: double
+		lineageTag: 30c86e0c-3968-4b88-ac04-1ebb46d21808
+		summarizeBy: sum
+		sourceColumn: ci_high
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'report v_pbi_qini' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "retail_uplift"),
+				    report_v_pbi_qini = Source{[Schema="report",Item="v_pbi_qini"]}[Data]
+				in
+				    report_v_pbi_qini
+
+	annotation PBI_ResultType = Table

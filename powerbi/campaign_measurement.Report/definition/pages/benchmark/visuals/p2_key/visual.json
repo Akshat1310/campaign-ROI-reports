@@ -1,0 +1,37 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "name": "p2_key",
+  "position": {
+    "x": 300,
+    "y": 68,
+    "z": 3,
+    "height": 60,
+    "width": 960,
+    "tabOrder": 3
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Green = passes: average error within the pre-registered limit and the 95% CI covers the truth at least 90% of the time. Scenarios: P = random targeting (positive control); A = top 30% by spend (hard cut-off); B = probabilistic targeting (mild, strong, strong with the targeting variables hidden).",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#666666"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}
