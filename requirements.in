@@ -8,6 +8,7 @@ scipy
 statsmodels
 scikit-learn
 scikit-uplift
+econml
 
 # database
 sqlalchemy
@@ -18,6 +19,11 @@ python-dotenv
 # outputs
 openpyxl
 matplotlib
+
+# decision app (app/requirements.txt pins its own subset)
+streamlit
+pyarrow
+altair
 
 # notebooks + quality tooling
 jupyter
