@@ -72,7 +72,7 @@ def tables(results=RESULTS) -> dict[str, pd.DataFrame]:
         "hillstrom_readout": hill_readout,
         "attribution": pd.concat(
             [
-                _x5(r("attribution_gap")).rename(columns={"campaign": "list"}).assign(**X5),
+                _x5(r("attribution_gap").rename(columns={"campaign": "list"})),
                 _hill(r("hillstrom_attribution")),
             ],
             ignore_index=True,
