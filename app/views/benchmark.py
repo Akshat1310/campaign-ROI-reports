@@ -63,7 +63,8 @@ colours = pd.DataFrame(
     index=grid.index,
     columns=grid.columns,
 )
-st.dataframe(grid.style.apply(lambda _: colours, axis=None), use_container_width=True)
+# st.table wraps text to the page width, so no column is cut off on a narrow screen.
+st.table(grid.style.apply(lambda _: colours, axis=None))
 st.caption(
     "Each cell: bias · CI coverage · verdict. Scenarios: "
     + "; ".join(SCENARIOS[sc] for sc in order)
@@ -72,53 +73,55 @@ st.caption(
     "matching and weighting cannot work there by construction."
 )
 
-left, right = st.columns([3, 2], gap="large")
-with left:
-    st.subheader("Regression discontinuity at the Scenario A cut-off")
-    rd = s[(s["scored_against"] == "near cut-off") & s["is_rd"]].copy()
-    rd["bandwidth"] = rd["method"].str.extract(r"h = ([\d.]+)")[0].astype(float)
-    rd = rd.sort_values(["bandwidth", "method"])
-    view = pd.DataFrame(
-        {
-            "Estimator": rd["method"]
-            .str.replace("regression discontinuity", "RD")
-            .str.replace(", robust (", " robust (", regex=False),
-            "Bias (pp)": rd["bias"].round(2),
-            "Bias CI (pp)": [
-                f"{lo:.2f} to {hi:.2f}"
-                for lo, hi in zip(rd["bias_ci_low"], rd["bias_ci_high"], strict=True)
-            ],
-            "RMSE (pp)": rd["rmse"].round(2),
-            "Coverage %": rd["coverage"].round(1),
-        }
+st.subheader("Regression discontinuity at the Scenario A cut-off")
+rd = s[(s["scored_against"] == "near cut-off") & s["is_rd"]].copy()
+rd["bandwidth"] = rd["method"].str.extract(r"h = ([\d.]+)")[0].astype(float)
+rd = rd.sort_values(["bandwidth", "method"])
+view = pd.DataFrame(
+    {
+        "Estimator": rd["method"]
+        .str.replace("regression discontinuity", "RD")
+        .str.replace(", robust (", " robust (", regex=False),
+        "Bias (pp)": rd["bias"].round(2),
+        "Bias CI (pp)": [
+            f"{lo:.2f} to {hi:.2f}"
+            for lo, hi in zip(rd["bias_ci_low"], rd["bias_ci_high"], strict=True)
+        ],
+        "RMSE (pp)": rd["rmse"].round(2),
+        "Coverage %": rd["coverage"].round(1),
+    }
+)
+st.dataframe(view, hide_index=True, use_container_width=True)
+covers = bool(((rd["bias_ci_low"] <= 0) & (rd["bias_ci_high"] >= 0)).all())
+st.caption(
+    "Scored against the experimental effect near the cut-off, which is what RD estimates. "
+    + (
+        "Every bias interval includes 0: valid, but the RMSE shows it is too imprecise "
+        "to price a campaign."
+        if covers
+        else "Not every bias interval includes 0."
     )
-    st.dataframe(view, hide_index=True, use_container_width=True)
-    covers = bool(((rd["bias_ci_low"] <= 0) & (rd["bias_ci_high"] >= 0)).all())
-    st.caption(
-        "Scored against the experimental effect near the cut-off, which is what RD estimates. "
-        + (
-            "Every bias interval includes 0: valid, but the RMSE shows it is too imprecise "
-            "to price a campaign."
-            if covers
-            else "Not every bias interval includes 0."
-        )
-    )
+)
 
-with right:
-    st.subheader("A 'buyers after the send' report credits the SMS with too much")
-    a = table("attribution")
-    a = a[
-        (a["measure"] == "attributed / incremental (buyers)")
-        & ((a["dataset"] + " " + a["campaign"]).str.replace("X5 sms", "X5") == exp)
-    ]
-    for _, row in a.sort_values("n_sent", ascending=False).iterrows():
-        st.metric(
-            f"{row['list']} ({row['n_sent']:,} sent)",
-            f"{row['value']:.1f}× too many buyers",
-            help="Every post-send buyer credited to the campaign, divided by the incremental "
-            "buyers the experiment shows it caused.",
-        )
-        st.caption(f"95% CI {row['ci_low']:.1f}× to {row['ci_high']:.1f}×")
+st.subheader("Attribution reports overstate the SMS")
+a = table("attribution")
+a = a[
+    (a["measure"] == "attributed / incremental (buyers)")
+    & ((a["dataset"] + " " + a["campaign"]).str.replace("X5 sms", "X5") == exp)
+]
+for col, (_, row) in zip(
+    st.columns(len(a)), a.sort_values("n_sent", ascending=False).iterrows(), strict=True
+):
+    col.metric(
+        f"{row['list']} ({row['n_sent']:,} sent)",
+        f"{row['value']:.1f}×",
+        help="A 'buyers after the send' report credits every post-send buyer to the "
+        "campaign; the experiment shows how many the SMS actually added.",
+    )
+    col.caption(
+        f"The report counts {row['value']:.0f} buyers for every one the SMS caused "
+        f"(95% CI {row['ci_low']:.1f}× to {row['ci_high']:.1f}×)."
+    )
 
 st.subheader("How small can the holdout be?")
 h = table("holdout")

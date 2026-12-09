@@ -121,7 +121,7 @@ def base_case() -> Targeting:
 
 def rub(x: float) -> str:
     """Roubles with thousands grouped 226,010 and a real minus sign."""
-    return f"{x:,.0f} ₽".replace("-", "−")
+    return f"{x:,.0f} ₽".replace("-", "−")  # no-break space keeps ₽ with its number
 
 
 def pp(x: float, digits: int = 2) -> str:
