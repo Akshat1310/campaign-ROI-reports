@@ -26,6 +26,7 @@ from uplift.profit import (
     LIST_SIZE,
     SMS_COST,
     _within_arm,
+    curve_profit,
     decile_table,
     gain_by_depth,
 )
@@ -93,15 +94,6 @@ def curve_table(
     out = pd.concat(frames, ignore_index=True)
     out.insert(0, "key", out["score"] + "|" + out["depth_pct"].astype(str))
     return out
-
-
-def curve_profit(curve: pd.DataFrame, margin: float, cost: float, list_size: int = LIST_SIZE):
-    """Profit and its 95% interval from a curve table, with the arithmetic the workbook uses."""
-    targeted = curve["depth"].to_numpy() * list_size
-    point = margin * (curve["revenue_effect"].to_numpy() * targeted) - cost * targeted
-    low = margin * (curve["rev_low"].to_numpy() * list_size) - cost * targeted
-    high = margin * (curve["rev_high"].to_numpy() * list_size) - cost * targeted
-    return point, low, high
 
 
 def _check(name: str, got, expected, tol: float = 0.01) -> None:

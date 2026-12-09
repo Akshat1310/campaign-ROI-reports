@@ -15,7 +15,13 @@ from openpyxl import load_workbook
 
 from uplift.benchmark_run import RESULTS
 from uplift.excel_calc import error_cells
-from uplift.profit import break_even_uplift, optimum, profit, sensitivity_grid
+from uplift.profit import (
+    break_even_uplift,
+    gain_from_curve,
+    optimum,
+    profit,
+    sensitivity_grid,
+)
 from uplift.workbook import MARGINS, OUT, RANKINGS
 
 RUB = 0.01  # tolerance: one kopeck
@@ -54,18 +60,6 @@ def _table(wb, sheet: str) -> pd.DataFrame:
     return pd.DataFrame(rows[1:], columns=rows[0])
 
 
-def _gain(curve: pd.DataFrame, list_size: float) -> pd.DataFrame:
-    """The gain table `uplift.profit` works with, from a stored curve."""
-    targeted = curve["depth"].to_numpy(float) * list_size
-    return pd.DataFrame(
-        {
-            "depth": curve["depth"].to_numpy(float),
-            "targeted": targeted,
-            "incremental_revenue": curve["revenue_effect"].to_numpy(float) * targeted,
-        }
-    )
-
-
 @pytest.fixture(scope="module")
 def setup(wb):
     inputs = {
@@ -96,7 +90,7 @@ def test_profit_table_equals_python(wb, setup):
     m, c, n = inputs["Gross_Margin"], inputs["SMS_Cost"], inputs["List_Size"]
     sel = curves[curves["score"] == inputs["Ranking_Id"]].reset_index(drop=True)
     spend = curves[curves["score"] == "spend_90d"].reset_index(drop=True)
-    g = _gain(sel, n)
+    g = gain_from_curve(sel, n)
     p = profit(g, m, c)
     sent = g["targeted"].to_numpy()
 
@@ -112,7 +106,9 @@ def test_profit_table_equals_python(wb, setup):
     np.testing.assert_allclose(
         col("P_vs_all_low"), m * sel["rev_vs_all_low"] * n - c * (sent - n), atol=RUB, rtol=0
     )
-    np.testing.assert_allclose(col("P_spend"), profit(_gain(spend, n), m, c), atol=RUB, rtol=0)
+    np.testing.assert_allclose(
+        col("P_spend"), profit(gain_from_curve(spend, n), m, c), atol=RUB, rtol=0
+    )
     np.testing.assert_allclose(
         col("P_vs_spend_high"), m * sel["rev_vs_spend_high"] * n, atol=RUB, rtol=0
     )
@@ -138,7 +134,7 @@ def test_every_ranking_equals_python(wb, setup):
     table = np.array(_cells(wb, "R_Table"), dtype=object).reshape(len(RANKINGS), 10)
     for row, (sid, label, _) in zip(table, RANKINGS, strict=True):
         assert row[0] == label
-        g = _gain(curves[curves["score"] == sid].reset_index(drop=True), n)
+        g = gain_from_curve(curves[curves["score"] == sid].reset_index(drop=True), n)
         p = profit(g, m, c)
         opt = optimum(g, m, c)
         assert row[1] == opt.depth, sid
@@ -150,7 +146,7 @@ def test_every_ranking_equals_python(wb, setup):
 def test_sensitivity_grids_equal_python(wb, setup):
     inputs, curves = setup
     sel = curves[curves["score"] == inputs["Ranking_Id"]].reset_index(drop=True)
-    g = _gain(sel, inputs["List_Size"])
+    g = gain_from_curve(sel, inputs["List_Size"])
     margins = _cells(wb, "G_Depth_Margins")
     costs = _cells(wb, "G_Depth_Costs")
     assert tuple(margins) == MARGINS
@@ -185,7 +181,7 @@ def test_decile_profit_adds_up_to_the_curve(wb):
 def test_preregistered_sheet_equals_python(wb, setup):
     inputs, _ = setup
     m, c, n = inputs["Gross_Margin"], inputs["SMS_Cost"], inputs["List_Size"]
-    g = _gain(_table(wb, "Prereg_data"), n)
+    g = gain_from_curve(_table(wb, "Prereg_data"), n)
     p = profit(g, m, c)
     opt = optimum(g, m, c)
     np.testing.assert_allclose(np.array(_cells(wb, "PR_profit"), float), p, atol=RUB, rtol=0)
