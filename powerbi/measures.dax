@@ -63,14 +63,22 @@ IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[rmse] 
 Coverage (%) =
 IF ( HASONEVALUE ( 'Benchmark Scores'[method] ), MAX ( 'Benchmark Scores'[coverage] ) )
 
+Acceptable Cells =
+CALCULATE ( COUNTROWS ( 'Benchmark Scores' ), 'Benchmark Scores'[acceptable] = TRUE () )
+
+-- MAX does not accept True/False columns, so the verdict counts acceptable rows instead
 Verdict =
 IF (
     HASONEVALUE ( 'Benchmark Scores'[method] ),
-    IF ( MAX ( 'Benchmark Scores'[acceptable] ), "Acceptable", "Not acceptable" )
+    IF ( [Acceptable Cells] > 0, "Acceptable", "Not acceptable" )
 )
 
-Acceptable Cells =
-CALCULATE ( COUNTROWS ( 'Benchmark Scores' ), 'Benchmark Scores'[acceptable] = TRUE () )
+-- Background colour for the benchmark matrix (conditional formatting by field value)
+Verdict Colour =
+IF (
+    HASONEVALUE ( 'Benchmark Scores'[method] ),
+    IF ( [Acceptable Cells] > 0, "#D8F0E0", "#F8DCDC" )
+)
 
 Scored Cells = COUNTROWS ( 'Benchmark Scores' )
 
@@ -270,6 +278,26 @@ Break-even SMS Cost Send To Everyone =
         'Profit Curve'[depth_pct] = 100
     )
 
+-- Text labels use FORMAT with "en-US" so thousands are grouped 234,738 on any Windows locale
 Assumptions Label =
-"Margin " & FORMAT ( [Margin], "0.0%" ) & " | SMS " & FORMAT ( [SMS Cost], "0.00" )
-    & " RUB | list of " & FORMAT ( [List Size], "#,0" ) & " clients"
+"Margin " & FORMAT ( [Margin], "0.0%", "en-US" ) & " | SMS " & FORMAT ( [SMS Cost], "0.00", "en-US" )
+    & " RUB | list of " & FORMAT ( [List Size], "#,0", "en-US" ) & " clients"
+
+Profit at Best Depth Label =
+FORMAT ( [Profit at Best Depth], "#,0", "en-US" ) & " RUB"
+
+Profit at Evaluated Depth Label =
+IF (
+    NOT ISBLANK ( [Profit at Evaluated Depth] ),
+    FORMAT ( [Profit at Evaluated Depth], "#,0", "en-US" ) & " RUB"
+        & UNICHAR ( 10 ) & "95% CI " & FORMAT ( [Profit at Evaluated Depth Low], "#,0", "en-US" )
+        & " to " & FORMAT ( [Profit at Evaluated Depth High], "#,0", "en-US" )
+)
+
+Gain vs Everyone at Evaluated Depth Label =
+IF (
+    NOT ISBLANK ( [Gain vs Everyone at Evaluated Depth] ),
+    FORMAT ( [Gain vs Everyone at Evaluated Depth], "+#,0;-#,0", "en-US" ) & " RUB"
+        & UNICHAR ( 10 ) & "95% CI " & FORMAT ( [Gain vs Everyone at Evaluated Depth Low], "+#,0;-#,0", "en-US" )
+        & " to " & FORMAT ( [Gain vs Everyone at Evaluated Depth High], "+#,0;-#,0", "en-US" )
+)

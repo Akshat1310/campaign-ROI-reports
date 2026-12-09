@@ -52,13 +52,25 @@ Whole-number parameters, so the base case is exact:
 
 All in `measures.dax`, grouped by page. The profit measures need exactly one ranking in context (a single-select slicer on `Rankings[ranking]`); they return blank otherwise, rather than adding curves together.
 
+- `[Verdict]` and `[Verdict Colour]` count acceptable rows (`[Acceptable Cells]`) instead of taking `MAX` of the True/False `acceptable` column, which DAX does not allow. `[Verdict Colour]` drives the green/red cell backgrounds on page 2.
+- The label measures (`[Assumptions Label]`, `[Profit at Best Depth Label]`, `[Profit at Evaluated Depth Label]`, `[Gain vs Everyone at Evaluated Depth Label]`) format numbers with `FORMAT ( …, "en-US" )`, so thousands are grouped 226,010 whatever the Windows region setting.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `campaign_measurement.pbip` | Power BI project (open this to edit); the report and model are stored as text in the `.Report` and `.SemanticModel` folders |
+| `campaign_measurement.pbix` | the same report as a single file |
+| `campaign_measurement.pdf` | PDF export of the three pages |
+| `report_theme.json` | report theme: colours, fonts, card borders (shared with my other Power BI project) |
+
 ## Pages
 
-**1. Did the SMS work?** Card: `[SMS Effect Label]`. Clustered bar: purchase rate by arm. Card: `[Randomization Check]`. Bar chart of `Balance[smd]` by covariate with constant lines at −0.1 and +0.1. Text: *the effect is measured on a randomized split, so it is the benchmark the other pages are scored against*.
+**1. Did the SMS work?** Cards: `[SMS Effect Label]` and `[Randomization Check]`. Column chart: purchase rate by arm (`[Purchase Rate Control (%)]` grey, `[Purchase Rate SMS (%)]` blue, axis from 0). Bar chart: `Balance[smd]` by covariate, axis fixed at −0.1 to +0.1 so the axis ends are the balance threshold.
 
-**2. How wrong are the usual methods?** Matrix: rows `Benchmark Scores[method]`, columns `[scenario]`, values `[Bias (pp)]` with conditional formatting from `[acceptable]`, filtered to `scored_against = "ATT"` and a slicer on `[experiment]` (X5, Hillstrom mens, Hillstrom womens). Bar chart of bias with error bars (`[Bias CI Low (pp)]`, `[Bias CI High (pp)]`). Table of attribution (attributed vs incremental buyers, inflation factor with CI). Line chart of holdout CI half-width by holdout share.
+**2. How wrong are the usual methods?** Slicer on `Benchmark Scores[experiment]` (default X5). Matrix: rows `[method]`, columns `[scenario]`, values `[Bias (pp)]` and `[Coverage (%)]`, cell colour from `[Verdict Colour]`, filtered to `scored_against = "ATT"` and `is_rd = false`. Table: the regression-discontinuity rows scored against the near-cut-off truth, with `[Bias (pp)]`, `[Bias CI Low (pp)]`, `[Bias CI High (pp)]` and `[Coverage (%)]`; it shows the error interval rather than a pass/fail verdict, because every interval includes 0 (valid but imprecise, D35 criterion 6). Table: attribution inflation (`measure = "attributed / incremental (buyers)"`) with its CI, by data set and list. Line chart: X5 holdout CI half-width by holdout share.
 
-**3. Who should get the next SMS?** Slicers: ranking (single select), gross margin, SMS cost, evaluated depth. Line chart: `[Profit]`, `[Profit Low]`, `[Profit High]` by `Profit Curve[depth_pct]`. Cards: `[Best Depth]`, `[Profit at Best Depth]`, `[Profit at Evaluated Depth]` with its interval, `[Gain vs Everyone at Evaluated Depth]` with its interval, `[Break-even SMS Cost Send To Everyone]`, `[Break-even Uplift]`. Column chart: decile effects with error bars. Bar chart: segment effects with error bars, one family at a time.
+**3. Who should get the next SMS?** Dropdown slicers: ranking (default causal forest), gross margin (246), SMS cost (300), evaluated depth (70). Card: `[Assumptions Label]`. Line chart: `[Profit]` with dashed `[Profit Low]` and `[Profit High]` by `Profit Curve[depth_pct]`. Cards: `[Best Depth]`, `[Profit at Best Depth Label]`, `[Profit at Evaluated Depth Label]`, `[Gain vs Everyone at Evaluated Depth Label]`, `[Break-even SMS Cost Send To Everyone]`, `[Break-even Uplift]`. Column chart: measured effect by decile of the selected ranking. Slicer on segment family (default `spend_90d_quintile`) and bar chart of segment effects. Text: limitations.
 
 ## Base-case checks (causal forest, margin 24.6%, SMS 3.00 ₽, evaluated depth 70%)
 
