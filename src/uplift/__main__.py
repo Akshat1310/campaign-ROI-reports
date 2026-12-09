@@ -32,6 +32,7 @@ STEPS = [
     "export-curves",
     "excel",
     "publish",
+    "export-app",
     "notebooks",
     "reproduce",
 ]
@@ -126,6 +127,12 @@ def publish() -> int:
     return _run()
 
 
+def export_app() -> int:
+    from uplift.app_export import main as _run
+
+    return _run()
+
+
 def notebooks() -> int:
     """Re-execute every notebook in place, which also redraws the charts in docs/img."""
     folder = Path(__file__).resolve().parents[2] / "notebooks"
@@ -160,6 +167,7 @@ def reproduce() -> int:
         ("export-curves", export_curves),
         ("excel", excel_if_available),
         ("publish", publish),
+        ("export-app", export_app),
         ("notebooks", notebooks),
     ]
     for name, step in pipeline:
@@ -189,6 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         "export-curves": export_curves,
         "excel": excel,
         "publish": publish,
+        "export-app": export_app,
         "notebooks": notebooks,
         "reproduce": reproduce,
     }

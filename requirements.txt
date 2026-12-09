@@ -1,3 +1,4 @@
+altair==6.4.0
 duckdb==2.0.1
 econml==0.17.1
 jupyter==1.1.1
@@ -6,8 +7,9 @@ numpy==2.5.5
 openpyxl==3.1.5
 pandas==3.1.2
 pre_commit==4.7.0
-psycopg==3.3.9
 psycopg-binary==3.3.9
+psycopg==3.3.9
+pyarrow==26.0.1
 pytest==9.2.0
 python-dotenv==1.2.4
 ruff==0.17.6
@@ -17,3 +19,4 @@ scipy==1.18.1
 SQLAlchemy==2.1.10
 sqlfluff==4.6.0
 statsmodels==0.15.0
+streamlit==1.68.0

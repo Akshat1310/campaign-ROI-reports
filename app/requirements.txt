@@ -1,0 +1,6 @@
+# The deployed app reads app/data/*.parquet and imports uplift.profit from src/ (D46).
+altair==6.4.0
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+streamlit==1.68.0
