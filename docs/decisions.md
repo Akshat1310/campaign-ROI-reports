@@ -277,7 +277,7 @@ None of these changes a pre-registered segment, model, metric or assumption (D37
 
 ### D45. Power BI data source
 **Decision:** Power BI reads only PostgreSQL. The result tables it needs (readout, balance, benchmark summaries for X5 and Hillstrom, segment effects, profit curves and deciles) are loaded by `python -m uplift publish` into a `report` schema, and Power BI imports thin `report.v_pbi_*` views. Profit by depth is recomputed in DAX from the same stored curve and percentiles as the Excel model, with what-if parameters for margin and SMS cost. The base-assumption figures must match Excel.
-**Reason:** one system of record (PostgreSQL, CLAUDE §3), no file paths inside the .pbix, and the same numbers in Excel and Power BI by construction.
+**Reason:** one system of record (PostgreSQL), no file paths inside the .pbix, and the same numbers in Excel and Power BI by construction.
 **Rejected:** importing CSVs from `data/results/`. Those are local, untracked paths, and the import would bypass the database.
 
 ## Decision app and continuous integration (Phase 8) — recorded 2026-12-09, before the app was built
@@ -291,5 +291,5 @@ None of these changes a pre-registered segment, model, metric or assumption (D37
 5. **Continuous integration.** GitHub Actions runs `ruff check`, `ruff format --check`, `sqlfluff lint sql` and `pytest` on every push and pull request, on Ubuntu with Python 3.14 and the pinned `requirements.txt`. Tests that need PostgreSQL, `data/raw` or `data/results` skip with a stated reason; the app and Excel reconciliation tests run, because their inputs are committed.
 6. **Wording.** "Live" means deployed and interactive. The data is a frozen 2019 experiment, so the app is not refreshed and says so on every page, with the X5 Retail Group attribution and the limitations shown in the Power BI report.
 
-**Reason:** the app lets a reader change the assumptions that drive the targeting decision without installing Excel or Power BI, while every figure it shows is the one already reconciled across Python, Excel and Power BI. Reading the published views keeps one system of record (D45); committing only aggregates keeps the raw data out of the repository (§3).
+**Reason:** the app lets a reader change the assumptions that drive the targeting decision without installing Excel or Power BI, while every figure it shows is the one already reconciled across Python, Excel and Power BI. Reading the published views keeps one system of record (D45); committing only aggregates keeps the raw data out of the repository.
 **Rejected:** connecting the deployed app to a hosted database (a cost and a credential for a frozen data set); recomputing the bootstrap in the app (minutes per change, and results could drift from the reconciled ones); a separate copy of the profit formulas inside the app (a second implementation that could disagree with Excel and Power BI); a list-size input (Power BI has none, and profit scales linearly with it, so it adds no decision).
