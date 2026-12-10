@@ -6,7 +6,7 @@
 
 Most retail SMS campaigns go to chosen customers, with no random control group. Those customers would often have bought anyway, so the usual reports overstate what the campaign did, and normally nobody can check by how much. I used a real randomized SMS experiment from a grocery retailer (X5 RetailHero, 200,039 clients), where the true effect is known. I imposed realistic targeting rules on it and scored the methods analysts actually use against the experimental answer. Then I turned the results into a measurement standard and a profit-based targeting policy for a marketing team.
 
-<!-- Live decision app link goes here once deployed: **[Try the decision app](URL)**: change the margin, SMS cost, ranking and depth and see the profit and its interval. -->
+**[Try the decision app](https://campaign-roi.streamlit.app)**: change the margin, SMS cost, ranking and depth, and see the profit and its 95% interval. The figures match the Excel model and the Power BI report, and the data is a frozen 2019 experiment, so the app is interactive but not refreshed.
 
 ## Headline findings
 
@@ -88,7 +88,7 @@ streamlit run app/streamlit_app.py
 | `notebooks/` | 01 data audit · 02 experiment readout · 03 benchmark · 03b Hillstrom replication · 04 heterogeneity · 05 targeting |
 | [`excel/campaign_roi_model.xlsx`](excel/campaign_roi_model.xlsx) | Live profit model: inputs, profit by depth with intervals, sensitivity grids ([guide](excel/build_guide.md)) |
 | `powerbi/` | Power BI report ([PDF](powerbi/campaign_measurement.pdf)), model spec and DAX measures; the report reads the PostgreSQL `report` schema |
-| `app/` | Streamlit decision app: the three report pages with live margin, SMS cost, ranking and depth inputs; reads only the small exported tables in `app/data/` |
+| `app/` | [Streamlit decision app](https://campaign-roi.streamlit.app): the three report pages with live margin, SMS cost, ranking and depth inputs; reads only the small exported tables in `app/data/` |
 | `tests/` | Unit tests and the reconciliation of Excel, the app and Python; run by [CI](.github/workflows/ci.yml) on every push |
 
 ### Power BI report
